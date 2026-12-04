@@ -59,7 +59,7 @@
 	 * @property {number} [step]
 	 * @property {string} [suffix]
 	 * @property {boolean} [locked]
-	 * @property {({value: unknown | undefined, label?: string, disabled?: boolean})[]|string[]} [options]
+	 * @property {({value: unknown | undefined, label?: string, disabled?: boolean})[]|string[]|number[]} [options]
 	 */
 
 	/**

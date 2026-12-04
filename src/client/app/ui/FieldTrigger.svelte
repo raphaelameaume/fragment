@@ -12,6 +12,7 @@
 	import FieldTriggerTouch from './FieldTriggerTouch.svelte';
 	import FieldTriggersMIDI from './FieldTriggersMIDI.svelte';
 	import FieldTriggerPointer from './FieldTriggerPointer.svelte';
+	import FieldTriggerAudio from './FieldTriggerAudio.svelte';
 
 	/**
 	 * @typedef {Object} Props
@@ -152,6 +153,9 @@
 			/>
 
 			{#if trigger instanceof Trigger}
+				{#if inputName === 'Audio'}
+					<FieldTriggerAudio bind:trigger {onchange} {controllable} />
+				{/if}
 				{#if inputName === 'Keyboard'}
 					<FieldTriggerKeyboard bind:trigger {onchange} />
 				{/if}
