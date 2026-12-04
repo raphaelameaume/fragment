@@ -141,7 +141,7 @@ class MIDI extends Input {
 	add(trigger) {
 		super.add(trigger);
 
-		if (!this.enabled) {
+		if (this.access === null && this.pendingAccess === null) {
 			this.request();
 		}
 	}

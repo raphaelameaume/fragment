@@ -37,7 +37,7 @@ export class Input {
 	 * @param {string} [opts.context]
 	 * @param {boolean} [opts.hot]
 	 * @param {boolean} [opts.enabled]
-	 * @param {{ key?: string[] }} [opts.params]
+	 * @param {{ key?: string[] } | Record<string, unknown>} [opts.params]
 	 * @returns {import('../triggers/Trigger').Trigger}
 	 */
 	createTrigger(
@@ -83,15 +83,17 @@ export class Input {
 	 * @param {object} opts
 	 * @param {string} [opts.context]
 	 * @param {string} [opts.eventName]
+	 * @param {(trigger: Trigger, index: number) => boolean} [opts.filter]
+	 * @param {(trigger: Trigger, event: T) => Record<string, unknown>} [opts.onRun]
 	 * @param {{ key?: string[]}} [opts.params]
 	 * @returns
 	 */
-	runTriggers(event, { context, eventName, params = {} }) {
+	runTriggers(event, { context, eventName, filter, params = {} }) {
 		if (!this.enabled) return;
 
 		const keys = params.key ?? [];
 
-		const triggers = this.triggers.filter((trigger) => {
+		let triggers = this.triggers.filter((trigger) => {
 			if (trigger.eventName !== eventName) return false;
 
 			if (
@@ -111,6 +113,10 @@ export class Input {
 				keys.some((k) => triggerKeys.includes(k))
 			);
 		});
+
+		if (filter) {
+			triggers = triggers.filter((trigger, i) => filter(trigger, i));
+		}
 
 		triggers.forEach((trigger) => {
 			if (trigger.enabled) {
