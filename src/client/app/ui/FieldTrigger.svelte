@@ -1,18 +1,23 @@
 <script>
 	import IconCross from '../components/IconCross.svelte';
-	import { Inputs } from '../inputs/index.js';
+	import { getInputByName, Inputs } from '../inputs/index.js';
+	import { Trigger } from '../triggers/Trigger.js';
+
 	import ButtonInput from './fields/ButtonInput.svelte';
 	import FieldInputRow from './fields/FieldInputRow.svelte';
 	import FieldGroup from './FieldGroup.svelte';
 	import Field from './Field.svelte';
 	import FieldTriggerMouse from './FieldTriggerMouse.svelte';
 	import FieldTriggerKeyboard from './FieldTriggerKeyboard.svelte';
+	import FieldTriggerTouch from './FieldTriggerTouch.svelte';
 	import FieldTriggersMIDI from './FieldTriggersMIDI.svelte';
+	import FieldTriggerPointer from './FieldTriggerPointer.svelte';
 
 	/**
 	 * @typedef {Object} Props
-	 * @property {import('../triggers/Trigger.js').Trigger | import('../triggers/Trigger.js').TriggerJSON} trigger
+	 * @property {Trigger} trigger
 	 * @property {number} index
+	 * @property {(trigger: Trigger) => void} [onchange]
 	 * @property {boolean} [controllable]
 	 * @property {boolean} [triggerable]
 	 * @property {object} [params]
@@ -28,6 +33,7 @@
 	let {
 		trigger = $bindable(),
 		index = 0,
+		onchange,
 		controllable = false,
 		triggerable = false,
 		onDelete,
@@ -69,21 +75,21 @@
 	]);
 
 	let enabled = $derived(trigger.enabled);
-	let inputName = $derived(trigger.inputName);
+	let inputName = $derived(trigger.input?.name);
 	let eventName = $derived(trigger.eventName);
 
 	let name = $derived.by(() => {
 		let name = 'Trigger';
 
-		if (trigger.inputName) {
-			name = trigger.inputName;
+		if (inputName) {
+			name = inputName;
 		}
 
 		if (eventName) {
 			name += ` — ${eventName}`;
 		}
 
-		if (trigger.params?.key) {
+		if (trigger.params.key) {
 			name += ` — ${trigger.params.key?.join(',')}`;
 		}
 
@@ -126,34 +132,51 @@
 					options: inputOptions,
 				}}
 				onchange={(value) => {
-					inputName = value;
-					eventName = undefined;
-					trigger.eventName = undefined;
-					trigger.inputName = value;
+					inputName = /** @type {string} */ (value);
 
-					if (trigger.params && trigger.params.key) {
-						trigger.params.key = [];
+					const input = getInputByName(inputName);
+
+					if (input && trigger.input !== input) {
+						trigger.setInput(input);
+
+						eventName = undefined;
+						trigger.eventName = undefined;
+
+						if (trigger.params.key) {
+							trigger.params.key = [];
+						}
 					}
+
+					onchange?.(trigger);
 				}}
 			/>
 
-			{#if inputName === 'Mouse'}
-				<FieldTriggerMouse bind:trigger />
-			{/if}
-			{#if inputName === 'Keyboard'}
-				<FieldTriggerKeyboard bind:trigger />
-			{/if}
-			{#if inputName === 'MIDI'}
-				<FieldTriggersMIDI bind:trigger {controllable} />
-			{/if}
-			{#if inputName && eventName && !trigger.hot}
-				<Field
-					key="enabled"
-					value={enabled}
-					onchange={() => {
-						trigger.enabled = !trigger.enabled;
-					}}
-				/>
+			{#if trigger instanceof Trigger}
+				{#if inputName === 'Keyboard'}
+					<FieldTriggerKeyboard bind:trigger {onchange} />
+				{/if}
+				{#if inputName === 'MIDI'}
+					<FieldTriggersMIDI bind:trigger {controllable} {onchange} />
+				{/if}
+				{#if inputName === 'Mouse'}
+					<FieldTriggerMouse bind:trigger {onchange} />
+				{/if}
+				{#if inputName === 'Pointer'}
+					<FieldTriggerPointer bind:trigger {onchange} />
+				{/if}
+				{#if inputName === 'Touch'}
+					<FieldTriggerTouch bind:trigger {onchange} />
+				{/if}
+				{#if inputName && eventName && !trigger.hot}
+					<Field
+						key="enabled"
+						value={enabled}
+						onchange={(value) => {
+							trigger.enabled = /** @type {boolean} */ (value);
+							onchange?.(trigger);
+						}}
+					/>
+				{/if}
 			{/if}
 		</FieldGroup>
 	</FieldInputRow>

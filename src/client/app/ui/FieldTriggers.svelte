@@ -5,8 +5,9 @@
 
 	/**
 	 * @typedef {Object} Props
-	 * @property {(Trigger|import('../triggers/Trigger.js').TriggerJSON)[]} triggers
-	 * @property {} [onTrigger]
+	 * @property {Trigger[]} triggers
+	 * @property {(event?: any) => void} [onTrigger]
+	 * @property {(triggers: Trigger[]) => void} [onChangeTriggers]
 	 * @property {boolean} [triggerable]
 	 * @property {boolean} [controllable]
 	 */
@@ -15,6 +16,7 @@
 	let {
 		triggers = $bindable([]),
 		onTrigger,
+		onChangeTriggers,
 		triggerable = false,
 		controllable = false,
 	} = $props();
@@ -23,19 +25,23 @@
 	 * @param {number} index
 	 */
 	function onTriggerDelete(index) {
-		if (triggers[index]) {
+		const trigger = triggers[index];
+
+		if (trigger) {
 			triggers.splice(index, 1);
+			trigger.dispose();
 		}
 	}
 
 	function handleClickAdd() {
 		triggers.push(
-			// push TriggerJSON to have reactivity
 			new Trigger({
 				hot: false,
 				enabled: true,
-			}).toJSON(),
+			}),
 		);
+
+		onChangeTriggers?.(triggers);
 	}
 </script>
 
@@ -52,6 +58,13 @@
 					{controllable}
 					{triggerable}
 					onDelete={onTriggerDelete}
+					onchange={(trigger) => {
+						const clone = trigger.clone();
+						trigger.dispose();
+
+						triggers[index] = clone;
+						onChangeTriggers?.(triggers);
+					}}
 				/>
 			{/each}
 		</div>

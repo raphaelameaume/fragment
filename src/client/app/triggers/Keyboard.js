@@ -47,26 +47,6 @@ function createTrigger(eventName, ...args) {
 /**
  * @overload
  * @param {string} key Comma-separated list of keys, e.g. `'a, b, Enter'`.
- * @param {KeyboardTriggerCallback} fn Handler called when one of the keys is pressed.
- * @returns {KeyboardTrigger}
- */
-/**
- * @param {string|KeyboardTriggerCallback} key
- * @param {KeyboardTriggerCallback} [fn]
- * @returns {KeyboardTrigger}
- */
-export const onKeyPress = (key, fn) => {
-	return createTrigger('onKeyPress', key, fn);
-};
-
-/**
- * @overload
- * @param {KeyboardTriggerCallback} key Handler called for any key.
- * @returns {KeyboardTrigger}
- */
-/**
- * @overload
- * @param {string} key Comma-separated list of keys, e.g. `'a, b, Enter'`.
  * @param {KeyboardTriggerCallback} fn Handler called when one of the keys is pressed down.
  * @returns {KeyboardTrigger}
  */

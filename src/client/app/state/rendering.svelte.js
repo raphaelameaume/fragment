@@ -7,12 +7,12 @@ import { persist, hydrate } from './utils.svelte';
 import presets from '../lib/presets';
 import { client } from '../client.js';
 import Mouse from '../inputs/Mouse.js';
-import { Trigger } from '../triggers/Trigger.js';
-import { Inputs } from '../inputs/index.js';
+import Touch from '../inputs/Touch.js';
+import Pointer from '../inputs/Pointer.js';
 import {
 	defaultFilenamePattern,
 	getFilenameParams,
-} from '@fragment/utils/canvas.utils.js';
+} from '../utils/canvas.utils.js';
 import Sketch from './Sketch.svelte.js';
 
 export const SIZES = {
@@ -443,95 +443,6 @@ export class Render {
 			}
 		});
 
-		$effect(() => {
-			const { props } = this.sketch;
-
-			/** @type {Trigger[]} */
-			const triggers = [];
-
-			/**
-			 *
-			 * @param {import('./Sketch.svelte.js').SketchProp} prop
-			 * @param {string} key
-			 * @returns {((event?: { value: number }) => void) | undefined}
-			 */
-			const createOnTriggerCallback = (prop, key) => {
-				if (typeof prop.value === 'function') {
-					return () => {
-						prop.value();
-						this.sketch.version++;
-					};
-				} else if (typeof prop.value === 'number') {
-					const { params } = prop;
-
-					return (event) => {
-						if (!event) return;
-
-						const isValueInRange =
-							event.value >= 0 && event.value <= 1;
-						if (
-							isValueInRange &&
-							isFinite(params.min) &&
-							isFinite(params.max)
-						) {
-							let v = map(
-								event.value,
-								0,
-								1,
-								params.min,
-								params.max,
-							);
-							let step = params.step ? params.step : 1;
-							let value = Math.round(v * (1 / step)) / (1 / step);
-
-							this.sketch.updateProp(key, value);
-						}
-					};
-				}
-			};
-
-			Object.keys(props).forEach((key) => {
-				const prop = props[key];
-				const { triggers: propTriggers } = prop;
-
-				propTriggers.forEach((propTrigger) => {
-					const trigger = new Trigger({
-						...propTrigger,
-						fn: createOnTriggerCallback(prop, key),
-						enabled: propTrigger.enabled,
-					});
-
-					triggers.push(trigger);
-				});
-			});
-
-			triggers.forEach((trigger) => {
-				Inputs.forEach((input) => {
-					if (trigger.inputName === input.name) {
-						input.add(trigger);
-					}
-				});
-			});
-
-			return () => {
-				triggers.forEach((trigger) => {
-					Inputs.forEach((input) => {
-						if (trigger.inputName === input.name) {
-							input.remove(trigger);
-						}
-					});
-				});
-
-				Inputs.forEach((input) => {
-					const hotListeners = input.triggers.filter(
-						(trigger) => trigger.context === this.sketch.key,
-					);
-
-					hotListeners.forEach((trigger) => input.remove(trigger));
-				});
-			};
-		});
-
 		this.observer = new MutationObserver((mutationsList) => {
 			/**
 			 * @typedef {'width' | 'height'} DimensionKey
@@ -741,6 +652,12 @@ export class Render {
 		canvas.onmousemove = (event) => Mouse.onMouseMove(event, context);
 		canvas.onmouseup = (event) => Mouse.onMouseUp(event, context);
 		canvas.onclick = (event) => Mouse.onClick(event, context);
+		canvas.ontouchstart = (event) => Touch.onTouchStart(event, context);
+		canvas.ontouchend = (event) => Touch.onTouchEnd(event, context);
+		canvas.ontouchmove = (event) => Touch.onTouchMove(event, context);
+		canvas.onpointerdown = (event) => Pointer.onPointerDown(event, context);
+		canvas.onpointerup = (event) => Pointer.onPointerUp(event, context);
+		canvas.onpointermove = (event) => Pointer.onPointerMove(event, context);
 
 		this.observer.observe(canvas, {
 			attributes: true,
@@ -765,6 +682,12 @@ export class Render {
 			canvas.onmousemove = null;
 			canvas.onmouseup = null;
 			canvas.onclick = null;
+			canvas.ontouchstart = null;
+			canvas.ontouchend = null;
+			canvas.ontouchmove = null;
+			canvas.onpointerdown = null;
+			canvas.onpointermove = null;
+			canvas.onpointerup = null;
 		}
 	}
 

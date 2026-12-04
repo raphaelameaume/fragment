@@ -89,6 +89,8 @@ class SketchesManager {
 
 				all[key] = instanced;
 
+				prevSketch?.dispose();
+
 				return all;
 			},
 			{},
