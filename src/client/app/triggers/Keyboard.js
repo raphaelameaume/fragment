@@ -56,8 +56,7 @@ function createTrigger(eventName, ...args) {
  * @returns {KeyboardTrigger}
  */
 export const onKeyDown = (key, fn) => {
-	const trigger = createTrigger('onKeyDown', key, fn);
-	return trigger;
+	return createTrigger('onKeyDown', key, fn);
 };
 
 /**
