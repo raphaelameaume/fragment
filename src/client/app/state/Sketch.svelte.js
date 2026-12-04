@@ -1,3 +1,5 @@
+import { getInputByName } from '@fragment/inputs/index.js';
+import { Trigger } from '../triggers/Trigger.js';
 import { parseFolder } from '../utils/fields.utils';
 import { rendering } from './rendering.svelte';
 import {
@@ -10,6 +12,7 @@ import {
 	isObject,
 	persist,
 } from './utils.svelte';
+import { map } from '@fragment/utils/math.utils.js';
 
 const noop = () => {};
 
@@ -17,7 +20,7 @@ const noop = () => {};
  * @typedef InstanceProp
  * @property {any} value
  * @property {Record<string, any>} params
- * @property {any[]} [triggers]
+ * @property {(import('../triggers/Trigger.js').Trigger | import('../triggers/Trigger.js').TriggerJSON)[]} [triggers]
  * @property {string|undefined} [group]
  * @property {string|undefined} [type]
  * @property {string|undefined} [folder]
@@ -71,16 +74,32 @@ const noop = () => {};
  * @property {any} __initialValue
  * @property {any} __currentValue
  * @property {Record<string, any>} params
- * @property {import('../triggers/Trigger.js').Trigger[]} triggers
+ * @property {(import('../triggers/Trigger.js').Trigger[]} triggers
  * @property {boolean} triggersCollapsed
  * @property {string|undefined} group
  * @property {string|undefined} type
  * @property {string|undefined} folder
  * @property {string|null|undefined} displayName
- * @property {boolean} hidden
+ * @property {boolean | (() => boolean)} hidden
  * @property {(() => boolean)} __hidden
- * @property {boolean} disabled
+ * @property {boolean | (() => boolean)} disabled
  * @property {(() => boolean)} __disabled
+ */
+
+/**
+ * @typedef SketchPropJSON
+ * @property {any} value
+ * @property {Record<string, any>} params
+ * @property {import('../triggers/Trigger.js').TriggerJSON[]} triggers
+ * @property {boolean} triggersCollapsed
+ * @property {any} __initialValue
+ * @property {any} __currentValue
+ */
+
+/**
+ * @typedef SketchJSON
+ * @property {Record<string, SketchPropJSON>} props
+ * @property {SketchPropFolderJSON[]} propsFolders
  */
 
 /**
@@ -95,6 +114,16 @@ const noop = () => {};
  * @property {boolean} collapsed
  * @property {boolean} hidden
  * @property {boolean} __initialCollapsed
+ */
+
+/**
+ * @typedef SketchPropFolderJSON
+ * @property {string} id
+ * @property {string} [displayName]
+ * @property {number} depth
+ * @property {boolean} collapsed
+ * @property {boolean} __initialCollapsed
+ * @property {number} parent index of the parent in the folders array, -1 if none
  */
 
 /**
@@ -212,7 +241,7 @@ class Sketch {
 
 		/**
 		 *
-		 * @param {Record<string, SketchProp>} prevProps
+		 * @param {Record<string, SketchPropJSON>} prevProps
 		 */
 		const restoreProps = (prevProps) => {
 			const prevPropKeys = Object.keys(prevProps);
@@ -251,13 +280,13 @@ class Sketch {
 							 * Two triggers are considered the same if they share the same input,
 							 * event, keys and callback.
 							 *
-							 * @param {import('../triggers/Trigger.js').Trigger} a
-							 * @param {import('../triggers/Trigger.js').Trigger} b
+							 * @param {import('../triggers/Trigger.js').Trigger|import('../triggers/Trigger.js').TriggerJSON} a
+							 * @param {import('../triggers/Trigger.js').Trigger|import('../triggers/Trigger.js').TriggerJSON} b
 							 * @returns {boolean}
 							 */
 							const isSameTrigger = (a, b) => {
 								const isInputNameEqual =
-									a.inputName === b.inputName;
+									a.input?.name === b.input?.name;
 								const isEventNameEqual =
 									a.eventName === b.eventName;
 								const areParamsEqual =
@@ -266,13 +295,11 @@ class Sketch {
 									a.params?.key?.every((k) =>
 										b.params?.key?.includes(k),
 									);
-								const isFunctionEqual = a.fn === b.fn;
 
 								return (
 									isInputNameEqual &&
 									isEventNameEqual &&
-									areParamsEqual &&
-									isFunctionEqual
+									areParamsEqual
 								);
 							};
 
@@ -284,7 +311,24 @@ class Sketch {
 										isSameTrigger(trigger, prevTrigger),
 									)
 								) {
-									newProp.triggers.push(prevTrigger);
+									const input = getInputByName(
+										prevTrigger.input?.name,
+									);
+
+									const trigger = new Trigger({
+										input,
+										fn: this.createOnTriggerCallback(
+											newProp,
+											propKey,
+										),
+										eventName: prevTrigger.eventName,
+										enabled: prevTrigger.enabled,
+										hot: prevTrigger.hot,
+										context: this.key,
+										params: { ...prevTrigger.params },
+									});
+
+									newProp.triggers.push(trigger);
 								}
 							});
 						}
@@ -303,13 +347,12 @@ class Sketch {
 		};
 
 		/**
-		 *
-		 * @param {SketchPropFolder[]} prevFolders
+		 * @param {SketchPropFolderJSON[]} prevFolders
 		 */
 		const restorePropsFoldersState = (prevFolders) => {
 			/**
 			 *
-			 * @param {SketchPropFolder} prevFolder
+			 * @param {SketchPropFolderJSON} prevFolder
 			 */
 			const restoreFolder = (prevFolder) => {
 				const newFolder = newPropsFolders.find((f) => {
@@ -333,13 +376,18 @@ class Sketch {
 		};
 
 		if (previous) {
-			restoreProps(previous.props);
-			restorePropsFoldersState(previous.propsFolders);
+			const {
+				props: previousProps = {},
+				propsFolders: previousPropsFolders = [],
+			} = previous.toJSON();
+
+			restoreProps(previousProps);
+			restorePropsFoldersState(previousPropsFolders);
 		} else {
 			const {
 				props: savedProps = {},
 				propsFolders: savedPropsFolders = [],
-			} = hydrate(this.key);
+			} = /** @type {Partial<SketchJSON>} */ (hydrate(this.key));
 			restoreProps(savedProps);
 			restorePropsFoldersState(savedPropsFolders);
 		}
@@ -363,7 +411,7 @@ class Sketch {
 	 * @param {InstanceProp} instanceProp
 	 * @param {SketchPropFolder[]} propsFoldersCollection
 	 * @param {SketchPropGroup[]} propsGroupsCollection
-	 * @returns
+	 * @returns {SketchProp}
 	 */
 	createProp(
 		target,
@@ -375,7 +423,6 @@ class Sketch {
 		let {
 			value,
 			params = {},
-			triggers = [],
 			group,
 			type,
 			folder,
@@ -394,14 +441,14 @@ class Sketch {
 			value = { x: value.x, y: value.y, z: value.z, w: value.w };
 		}
 
+		const { hidden, disabled } = instanceProp;
+
+		/** @type {() => boolean} */
 		let __hidden =
-			typeof instanceProp.hidden === 'function'
-				? instanceProp.hidden
-				: () => instanceProp.hidden ?? false;
+			typeof hidden === 'function' ? hidden : () => hidden ?? false;
+		/** @type {() => boolean} */
 		let __disabled =
-			typeof instanceProp.disabled === 'function'
-				? instanceProp.disabled
-				: () => instanceProp.disabled ?? false;
+			typeof disabled === 'function' ? disabled : () => disabled ?? false;
 
 		let initialValue = deepClone(value);
 
@@ -416,6 +463,9 @@ class Sketch {
 			propsFoldersCollection.length = 0;
 			propsFoldersCollection.push(...propsFoldersCollectionCopy);
 		}
+
+		/** @type {Trigger[]} */
+		const triggers = [];
 
 		/** @type {SketchProp} */
 		let prop = {
@@ -434,6 +484,47 @@ class Sketch {
 			displayName,
 			triggersCollapsed: true,
 		};
+
+		if (instanceProp.triggers && instanceProp.triggers.length > 0) {
+			/**
+			 *
+			 * @param {import('./Sketch.svelte.js').SketchProp} prop
+			 * @param {string} key
+			 * @returns {((event?: { value: number }) => void) | undefined}
+			 */
+			instanceProp.triggers.forEach((propTrigger) => {
+				if (propTrigger instanceof Trigger) {
+					if (propTrigger.context !== this.key) {
+						propTrigger.context = this.key;
+					}
+
+					if (propTrigger.fn === undefined) {
+						propTrigger.fn = this.createOnTriggerCallback(
+							prop,
+							key,
+						);
+					}
+
+					triggers.push(propTrigger);
+				} else {
+					const input = getInputByName(propTrigger.input?.name);
+
+					if (input) {
+						const trigger = input.createTrigger(
+							this.createOnTriggerCallback(prop, key),
+							{
+								eventName: propTrigger.eventName,
+								context: this.key,
+								hot: propTrigger.hot,
+								params: propTrigger.params,
+							},
+						);
+
+						triggers.push(trigger);
+					}
+				}
+			});
+		}
 
 		target[key] = prop;
 
@@ -483,6 +574,40 @@ class Sketch {
 		});
 
 		this.version++;
+	}
+
+	/**
+	 *
+	 * @param {SketchProp} prop
+	 * @param {string} key
+	 * @returns {import('../triggers/Trigger.js').TriggerCallback|undefined}
+	 */
+	createOnTriggerCallback(prop, key) {
+		if (typeof prop.value === 'function') {
+			return () => {
+				prop.value();
+				this.version++;
+			};
+		} else if (typeof prop.value === 'number') {
+			const { params } = prop;
+
+			return (event) => {
+				if (!event) return;
+
+				const isValueInRange = event.value >= 0 && event.value <= 1;
+				if (
+					isValueInRange &&
+					isFinite(params.min) &&
+					isFinite(params.max)
+				) {
+					let v = map(event.value, 0, 1, params.min, params.max);
+					let step = params.step ? params.step : 1;
+					let value = Math.round(v * (1 / step)) / (1 / step);
+
+					this.updateProp(key, value);
+				}
+			};
+		}
 	}
 
 	/**
@@ -581,13 +706,15 @@ class Sketch {
 	}
 
 	dispose() {
-		// if (this.renderer && typeof renderer.onDestroyPreview === 'function') {
-		// 	this.renderer.onDestroyPreview({
-		// 		id: this.mountID,
-		// 		container,
-		// 		canvas,
-		// 	});
-		// }
+		Object.keys(this.props).forEach((propKey) => {
+			const prop = this.props[propKey];
+
+			if (prop.triggers.length > 0) {
+				prop.triggers.forEach((trigger) => {
+					trigger.dispose();
+				});
+			}
+		});
 	}
 
 	sync() {
@@ -772,16 +899,10 @@ class Sketch {
 		this.afterRecord.push(fn);
 	}
 
+	/**
+	 * @returns {SketchJSON}
+	 */
 	toJSON() {
-		/**
-		 * @typedef SketchPropJSON
-		 * @property {any} value
-		 * @property {Record<string, any>} params
-		 * @property {import('../triggers/Trigger.js').Trigger[]} triggers
-		 * @property {boolean} triggersCollapsed
-		 * @property {any} __initialValue
-		 * @property {any} __currentValue
-		 */
 		/** @type {Record<string, SketchPropJSON>} */
 		const props = {};
 
@@ -791,7 +912,9 @@ class Sketch {
 			props[key] = {
 				value: isDataURL(prop.value) ? prop.__initialValue : prop.value,
 				params: prop.params,
-				triggers: prop.triggers,
+				triggers: prop.triggers.map((trigger) =>
+					trigger instanceof Trigger ? trigger.toJSON() : trigger,
+				),
 				triggersCollapsed: prop.triggersCollapsed,
 				__initialValue: prop.__initialValue,
 				__currentValue: prop.__currentValue,

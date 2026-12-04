@@ -1,4 +1,5 @@
-import { wildcard } from './shared';
+import { Input } from '../inputs/Input';
+import { getContext } from './shared';
 
 let ID = 0;
 
@@ -9,7 +10,7 @@ let ID = 0;
 
 /**
  * @typedef {object} TriggerOptions
- * @property {string} [inputName]
+ * @property {Input} [input]
  * @property {string} [eventName]
  * @property {TriggerCallback} [fn]
  * @property {string} [context]
@@ -21,40 +22,40 @@ let ID = 0;
 
 /**
  * @typedef {object} TriggerJSON
- * @property {string|undefined} inputName
+ * @property {{ name: string }|undefined} input
  * @property {string|undefined} eventName
  * @property {boolean} enabled
  * @property {boolean} collapsed
  * @property {boolean} hot
- * @property {Record<string, any>|undefined} params
+ * @property {Record<string, any>} params
  * @property {string} context
  */
 
 export class Trigger {
 	/**
-	 * @param {TriggerOptions} [opts]
+	 * @param {TriggerOptions} opts
 	 */
 	constructor({
-		inputName,
+		input,
 		eventName,
 		fn,
-		context = wildcard,
+		context = getContext(),
 		params = {},
 		enabled = true,
 		collapsed = false,
 		hot = true,
-	} = {}) {
+	}) {
 		/** @type {number} */
 		this.id = ID++;
-		/** @type {string|undefined} */
-		this.inputName = inputName;
+		/** @type {Input|undefined} */
+		this.input = input;
 		/** @type {string|undefined} */
 		this.eventName = eventName;
-		/** @type {Function|undefined} */
+		/** @type {TriggerCallback|undefined} */
 		this.fn = fn;
 		/** @type {string} */
 		this.context = context;
-		/** @type {Record<string, any>|undefined} */
+		/** @type {Record<string, any>} */
 		this.params = params;
 		/** @type {boolean} */
 		this.enabled = enabled;
@@ -62,6 +63,25 @@ export class Trigger {
 		this.collapsed = collapsed;
 		/** @type {boolean} */
 		this.hot = hot;
+
+		if (this.input) {
+			this.input.add(this);
+		}
+	}
+
+	/**
+	 * @param {Input|undefined} value
+	 */
+	setInput(value) {
+		if (this.input) {
+			this.input.remove(this);
+		}
+
+		this.input = value;
+
+		if (this.input) {
+			this.input.add(this);
+		}
 	}
 
 	/**
@@ -93,9 +113,29 @@ export class Trigger {
 	}
 
 	dispose() {
-		// remove reference
-		this.fn = undefined;
-		this.params = undefined;
+		if (this.input) {
+			this.input.remove(this);
+		}
+	}
+
+	/**
+	 * Creates a shallow copy that keeps the same id and input.
+	 * @returns {Trigger}
+	 */
+	clone() {
+		const copy = new Trigger({
+			input: this.input,
+			eventName: this.eventName,
+			fn: this.fn,
+			context: this.context,
+			params: this.params,
+			enabled: this.enabled,
+			collapsed: this.collapsed,
+			hot: this.hot,
+		});
+		ID--;
+		copy.id = this.id;
+		return copy;
 	}
 
 	/**
@@ -103,7 +143,11 @@ export class Trigger {
 	 */
 	toJSON() {
 		return {
-			inputName: this.inputName,
+			input: this.input
+				? {
+						name: this.input.name,
+					}
+				: undefined,
 			eventName: this.eventName,
 			enabled: this.enabled,
 			hot: this.hot,

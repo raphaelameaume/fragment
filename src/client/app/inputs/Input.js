@@ -33,19 +33,19 @@ export class Input {
 	 *
 	 * @param {import('../triggers/Trigger.js').TriggerCallback | undefined} fn
 	 * @param {object} opts
-	 * @param {string} opts.eventName
+	 * @param {string|undefined} opts.eventName
 	 * @param {string} [opts.context]
 	 * @param {boolean} [opts.hot]
 	 * @param {boolean} [opts.enabled]
 	 * @param {{ key?: string[] }} [opts.params]
-	 * @returns {Trigger}
+	 * @returns {import('../triggers/Trigger').Trigger}
 	 */
 	createTrigger(
 		fn,
 		{ eventName, context = getContext(), hot, enabled, params = {} },
 	) {
 		const trigger = new Trigger({
-			inputName: this.name,
+			input: this,
 			eventName,
 			context,
 			hot,
@@ -54,8 +54,6 @@ export class Input {
 			params,
 		});
 
-		this.triggers.push(trigger);
-
 		return trigger;
 	}
 
@@ -63,7 +61,9 @@ export class Input {
 	 * @param {Trigger} trigger
 	 */
 	add(trigger) {
-		this.triggers.push(trigger);
+		if (!this.triggers.includes(trigger)) {
+			this.triggers.push(trigger);
+		}
 	}
 
 	/**
@@ -75,8 +75,6 @@ export class Input {
 		if (index >= 0) {
 			this.triggers.splice(index, 1);
 		}
-
-		trigger.dispose();
 	}
 
 	/**

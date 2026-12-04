@@ -186,6 +186,17 @@
 								sketchProps[key].triggersCollapsed =
 									triggersCollapsed;
 							}}
+							onChangeTriggers={(triggers) => {
+								triggers.forEach((trigger) => {
+									if (!trigger.fn) {
+										trigger.fn =
+											sketch.createOnTriggerCallback(
+												prop,
+												key,
+											);
+									}
+								});
+							}}
 						/>
 					{/if}
 				{/if}

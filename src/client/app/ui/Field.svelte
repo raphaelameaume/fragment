@@ -81,6 +81,7 @@
 	 * @property {import('../triggers/Trigger.js').Trigger[]} [triggers]
 	 * @property {boolean} [triggersCollapsed]
 	 * @property {(triggersCollapsed: boolean) => void} [onToggleTriggers]
+	 * @property {(triggers: import('../triggers/Trigger.js').Trigger[]) => void} [onChangeTriggers]
 	 */
 
 	/**
@@ -103,6 +104,7 @@
 		trackChanges = false,
 		triggersCollapsed = true,
 		triggers = $bindable([]),
+		onChangeTriggers,
 		onToggleTriggers,
 	} = $props();
 
@@ -186,7 +188,7 @@
 				isFinite(params.max)) ||
 				fieldType === fieldTypes.BUTTON),
 	);
-	let triggersActive = $derived(triggers.length > 0);
+	let triggersActive = $derived(triggers.length > 0 || displayName === null);
 	let changed = $derived(trackChanges && !deepEqual(value, initialValue));
 
 	/**
@@ -275,6 +277,7 @@
 			{onTrigger}
 			triggerable={fieldType === fieldTypes.BUTTON}
 			controllable={fieldType === fieldTypes.NUMBER}
+			{onChangeTriggers}
 		/>
 	{/if}
 </div>
