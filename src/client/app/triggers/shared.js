@@ -45,3 +45,19 @@ export function getContext() {
 
 	return context;
 }
+
+/**
+ * Normalizes `(fn, options)` / `(options)` into `{ fn, options }`.
+ *
+ * @template {object} O
+ * @param {import('./Trigger').TriggerCallback | O | undefined} first
+ * @param {O | undefined} second
+ * @returns {{ fn: import('./Trigger').TriggerCallback | undefined, options: O | undefined }}
+ */
+export function resolveArgs(first, second) {
+	if (typeof first === 'function') {
+		return { fn: first, options: second };
+	}
+
+	return { fn: undefined, options: first };
+}

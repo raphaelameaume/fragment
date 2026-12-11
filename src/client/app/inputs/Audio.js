@@ -346,11 +346,16 @@ class Audio extends Input {
 	 * @returns {number}
 	 */
 	getMean(data, start = 0, end = data.length) {
-		const cols = data.slice(start, end);
+		const from = Math.max(0, Math.floor(start));
+		const to = Math.min(data.length, Math.ceil(end));
 
-		if (cols.length === 0) return 0;
+		if (to <= from) return 0;
 
-		return cols.reduce((sum, freq) => sum + freq / 255, 0) / cols.length;
+		let sum = 0;
+
+		for (let i = from; i < to; i++) sum += data[i];
+
+		return sum / (to - from) / 255;
 	}
 
 	/** @param {number} delta */
