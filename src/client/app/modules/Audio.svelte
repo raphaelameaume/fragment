@@ -56,8 +56,8 @@
 
 		onresize();
 
-		offUpdate = AudioInput.onUpdate((data) => {
-			drawFFT(data);
+		offUpdate = AudioInput.onUpdate(() => {
+			drawFFT();
 		});
 
 		return () => {
@@ -125,25 +125,27 @@
 		contextBPM.fill();
 	};
 
-	/**
-	 *
-	 * @param {Uint8Array} fft
-	 */
-	const drawFFT = (fft) => {
+	const barsCount = 128;
+	const bars = new Array(barsCount);
+
+	const drawFFT = () => {
 		if (!canvasFFT || !contextFFT) return;
 
-		const { bufferLength } = AudioInput;
+		AudioInput.getLogSpectrum(barsCount, {
+			out: bars,
+		});
+
 		const { width, height } = canvasFFT;
 
 		contextFFT.clearRect(0, 0, width, height);
 
-		const slot = width / bufferLength;
+		const slot = width / barsCount;
 		const gap = Math.round(1 * pixelRatio);
 		const barWidth = Math.max(1, Math.floor(slot - gap));
 
-		for (let i = 0; i < bufferLength; i++) {
-			const barHeight = (fft[i] / 255) * height;
-			const l = 60 * (i / bufferLength) + 20;
+		for (let i = 0; i < barsCount; i++) {
+			const barHeight = bars[i] * height;
+			const l = 60 * (i / barsCount) + 20;
 
 			contextFFT.fillStyle = `hsl(208deg 80% ${l}%)`;
 			contextFFT.fillRect(
@@ -171,7 +173,7 @@
 		}
 
 		drawBPM();
-		drawFFT(AudioInput.data);
+		drawFFT();
 	}
 </script>
 

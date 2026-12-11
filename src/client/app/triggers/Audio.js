@@ -1,4 +1,4 @@
-import Audio from '../inputs/Audio';
+import Audio, { FREQUENCY_BANDS } from '../inputs/Audio';
 import { resolveArgs } from './shared.js';
 
 /**
@@ -9,8 +9,9 @@ import { resolveArgs } from './shared.js';
 
 /**
  * @typedef {Object} FFTOptions
- * @property {[number, number]} [fftRange]
+ * @property {[number, number]} [range]
  * @property {number} [gain]
+ * @property {[number, number]} [domain]
  */
 
 /**
@@ -21,13 +22,18 @@ import { resolveArgs } from './shared.js';
  */
 export const onFFT = (cb, opts) => {
 	const { fn, options } = resolveArgs(cb, opts);
-	const { fftRange = [0, Audio.bufferLength], gain = 1 } = options ?? {};
+	const {
+		range = FREQUENCY_BANDS['all'],
+		gain = 1,
+		domain = [0, 1],
+	} = options ?? {};
 
 	return Audio.createTrigger(fn, {
 		eventName: 'onFFT',
 		params: {
-			fftRange,
+			range,
 			gain,
+			domain,
 		},
 	});
 };

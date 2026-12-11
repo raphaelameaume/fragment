@@ -1,4 +1,5 @@
 <script>
+	import Audio, { FREQUENCY_BANDS } from '@fragment/inputs/Audio.js';
 	import Field from './Field.svelte';
 
 	/** @typedef {import('../triggers/Trigger.js').Trigger} Trigger  */
@@ -35,10 +36,28 @@
 	let domain = $derived(trigger.params.domain ?? [0, 1]);
 
 	/** @type {[number, number]} */
-	let fftRange = $derived(trigger.params.fftRange ?? [0, 128]);
+	let fftRange = $derived(trigger.params.range ?? FREQUENCY_BANDS['all']);
+
+	/** @type {string} */
+	let fftRangePreset = $derived.by(() => {
+		const keys = Object.keys(FREQUENCY_BANDS);
+		let preset = keys[0];
+
+		for (let i = 0; i < keys.length; i++) {
+			const key = keys[i];
+			const range = FREQUENCY_BANDS[keys[i]];
+
+			if (fftRange[0] === range[0] && fftRange[1] === range[1]) {
+				preset = key;
+				break;
+			}
+		}
+
+		return preset;
+	});
 
 	/** @type {number} */
-	let fftGain = $derived(trigger.params.fftGain ?? 1);
+	let fftGain = $derived(trigger.params.gain ?? 1);
 
 	/** @type {EventOption[]} */
 	let eventOptions = $derived([
@@ -59,6 +78,7 @@
 <Field
 	key="event"
 	value={eventName}
+	disabled={trigger.hot}
 	params={{
 		options: eventOptions,
 	}}
@@ -73,6 +93,7 @@
 	<Field
 		key="repetition"
 		value={repetition}
+		disabled={trigger.hot}
 		params={{
 			options: [
 				{
@@ -108,6 +129,7 @@
 	<Field
 		key="direction"
 		value={direction}
+		disabled={trigger.hot}
 		params={{
 			options: [1, -1],
 		}}
@@ -122,6 +144,7 @@
 	<Field
 		key="offset"
 		value={offset}
+		disabled={trigger.hot}
 		params={{
 			options: [0, 1, 2, 3],
 		}}
@@ -135,31 +158,40 @@
 {#if eventName === 'onFFT'}
 	<Field
 		key="range"
-		value={fftRange}
+		value={fftRangePreset}
+		disabled={trigger.hot}
 		params={{
-			min: 0,
-			max: 128,
-			step: 1,
+			options: Object.keys(FREQUENCY_BANDS).map((key) => {
+				const [min, max] = FREQUENCY_BANDS[key];
+				const label = `${key[0].toUpperCase() + key.slice(1)} (${min}Hz-${max}Hz)`;
+				return {
+					value: key,
+					label,
+				};
+			}),
 		}}
 		onchange={(value) => {
-			if (!Array.isArray(trigger.params.fftRange)) {
-				trigger.params.fftRange = [];
+			if (!Array.isArray(trigger.params.range)) {
+				trigger.params.range = [];
 			}
 
-			trigger.params.fftRange = value;
+			const range = FREQUENCY_BANDS[value];
+
+			trigger.params.range = range;
 			onchange?.(trigger);
 		}}
 	/>
 	<Field
 		key="gain"
 		value={fftGain}
+		disabled={trigger.hot}
 		params={{
 			min: 0,
 			max: 10,
 			step: 0.001,
 		}}
 		onchange={(value) => {
-			trigger.params.fftGain = value;
+			trigger.params.gain = value;
 			onchange?.(trigger);
 		}}
 	/>
@@ -169,12 +201,14 @@
 	<Field
 		key="domain"
 		value={domain}
+		disabled={trigger.hot}
 		params={{
 			min: 0,
 			max: 1,
 			step: 0.01,
 		}}
 		onchange={(value) => {
+			console.log(value);
 			trigger.params.domain = value;
 			onchange?.(trigger);
 		}}

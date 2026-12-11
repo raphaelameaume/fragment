@@ -21,6 +21,16 @@ import { Input } from './Input';
 export const MIN_BPM = 1;
 export const MAX_BPM = 300;
 
+/** @typedef {'all' | 'low' | 'mid' | 'high'} BandName */
+
+/** @type {Record<BandName, [number, number]>} */
+export const FREQUENCY_BANDS = {
+	all: [20, 20000],
+	low: [20, 250],
+	mid: [250, 4000],
+	high: [4000, 20000],
+};
+
 class Audio extends Input {
 	constructor() {
 		super({
@@ -52,9 +62,12 @@ class Audio extends Input {
 		/** @type {AnalyserNode} */
 		this.analyser = this.context.createAnalyser();
 
-		this.analyser.fftSize = 256;
+		this.analyser.fftSize = 2048;
 		this.bufferLength = this.analyser.frequencyBinCount;
 		this.data = new Uint8Array(this.bufferLength);
+
+		/** @type {Record<BandName, number>} */
+		this.bands = { all: 0, low: 0, mid: 0, high: 0 };
 
 		this.master = this.context.createGain();
 		this.master.connect(this.analyser);
@@ -285,30 +298,28 @@ class Audio extends Input {
 		});
 
 		this.analyser.getByteFrequencyData(this.data);
-
-		const fftMean = this.getMean(this.data);
+		this.updateBands();
 
 		this.runTriggers(
 			{
-				value: fftMean,
+				value: 0,
 			},
 			{
 				eventName: 'onFFT',
-				onRun: (trigger, event) => {
-					let value = event.value;
+				onRun: (trigger) => {
+					const {
+						range = [0, this.nyquist],
+						gain = 1,
+						domain = [0, 1],
+					} = trigger.params;
 
-					value *= trigger.params.fftGain ?? 1;
+					const [minHz, maxHz] = range;
 
-					if (
-						trigger.params.domain &&
-						(trigger.params.domain[0] !== 0 ||
-							trigger.params.domain[1] !== 1)
-					) {
-						value =
-							trigger.params.domain[0] +
-							(trigger.params.domain[1] -
-								trigger.params.domain[0]) *
-								value;
+					let value = this.getMeanHz(minHz, maxHz) * gain;
+					value = Math.min(1, Math.max(0, value));
+
+					if (domain[0] !== 0 || domain[1] !== 1) {
+						value = domain[0] + (domain[1] - domain[0]) * value;
 					}
 
 					return {
@@ -321,6 +332,15 @@ class Audio extends Input {
 		this.listeners.forEach((listener) => {
 			listener(this.data);
 		});
+	}
+
+	updateBands() {
+		for (const [name, [minHz, maxHz]] of Object.entries(FREQUENCY_BANDS)) {
+			this.bands[/** @type {BandName} */ (name)] = this.getMeanHz(
+				minHz,
+				maxHz,
+			);
+		}
 	}
 
 	runBeatTriggers() {
@@ -449,6 +469,71 @@ class Audio extends Input {
 		this.lastTap = now;
 	}
 
+	/**
+	 * @param {number} minHz
+	 * @param {number} maxHz
+	 * @returns {[number, number]}
+	 */
+	hzToBins(minHz, maxHz) {
+		const { binWidth, bufferLength } = this;
+
+		let from = Math.ceil(minHz / binWidth);
+		let to = Math.floor(maxHz / binWidth) + 1;
+
+		from = Math.min(bufferLength - 1, Math.max(0, from));
+		to = Math.min(bufferLength, Math.max(from + 1, to));
+
+		return [from, to];
+	}
+
+	/**
+	 * Mean level (0 to 1) of a frequency range in Hz.
+	 *
+	 * @param {number} minHz
+	 * @param {number} maxHz
+	 * @returns {number}
+	 */
+	getMeanHz(minHz, maxHz) {
+		const [from, to] = this.hzToBins(minHz, maxHz);
+
+		return this.getMean(this.data, from, to);
+	}
+
+	/**
+	 * Spectrum split into `count` log-spaced bands (equal width per octave),
+	 * each a 0 to 1 level. Writes into `out` if given, to avoid allocating per call.
+	 *
+	 * @param {number} count
+	 * @param {object} params
+	 * @param {number} [params.minHz]
+	 * @param {number} [params.maxHz]
+	 * @param {number[]} [params.out]
+	 * @returns {number[]}
+	 */
+	getLogSpectrum(
+		count,
+		{ minHz = 20, maxHz = 20000, out = new Array(count) },
+	) {
+		const { binWidth, bufferLength } = this;
+		const ratio = maxHz / minHz;
+
+		for (let i = 0; i < count; i++) {
+			const lo = minHz * ratio ** (i / count);
+			const hi = minHz * ratio ** ((i + 1) / count);
+
+			// half-open [from, to), always at least one bin
+			const from = Math.min(bufferLength - 1, Math.floor(lo / binWidth));
+			const to = Math.min(
+				bufferLength,
+				Math.max(from + 1, Math.floor(hi / binWidth)),
+			);
+
+			out[i] = this.getMean(this.data, from, to);
+		}
+
+		return out;
+	}
+
 	get bpm() {
 		return this._bpm;
 	}
@@ -470,6 +555,15 @@ class Audio extends Input {
 
 		this._beatsPerMeasure = beats;
 		this.bar = this.bar % beats;
+	}
+
+	get binWidth() {
+		return this.context.sampleRate / this.analyser.fftSize;
+	}
+
+	/** Highest representable frequency in Hz */
+	get nyquist() {
+		return this.context.sampleRate / 2;
 	}
 }
 
