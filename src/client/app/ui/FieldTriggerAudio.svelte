@@ -1,5 +1,5 @@
 <script>
-	import Field from './/Field.svelte';
+	import Field from './Field.svelte';
 
 	/** @typedef {import('../triggers/Trigger.js').Trigger} Trigger  */
 
@@ -139,14 +139,14 @@
 		params={{
 			min: 0,
 			max: 128,
+			step: 1,
 		}}
 		onchange={(value) => {
-			if (!trigger.params.fftRange) {
+			if (!Array.isArray(trigger.params.fftRange)) {
 				trigger.params.fftRange = [];
 			}
 
-			trigger.params.fftRange[0] = value[0];
-			trigger.params.fftRange[1] = value[1];
+			trigger.params.fftRange = value;
 			onchange?.(trigger);
 		}}
 	/>

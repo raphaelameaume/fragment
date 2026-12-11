@@ -1,4 +1,3 @@
-import { hydrate, persist } from '../state/utils.svelte.js';
 import { Input } from './Input';
 
 /**
@@ -19,9 +18,10 @@ import { Input } from './Input';
  * @returns {void}
  */
 
-class Audio extends Input {
-	static LOCAL_STORAGE_KEY_REQUEST = 'audio.requested';
+export const MIN_BPM = 1;
+export const MAX_BPM = 300;
 
+class Audio extends Input {
 	constructor() {
 		super({
 			name: 'Audio',
@@ -32,11 +32,13 @@ class Audio extends Input {
 			],
 		});
 
+		this.measures = 4;
+
 		/** @type {MediaStream | null} */
 		this.stream = null;
 
-		/** @type {Promise<MediaStream|null> | null} */
-		this.pendingStream = null;
+		/** @type {number} */
+		this.connectionId = 0;
 
 		/** @type {boolean} */
 		this.enabled = true;
@@ -44,8 +46,8 @@ class Audio extends Input {
 		/** @type {AudioContext} */
 		this.context = new AudioContext();
 
-		this.requesting = false;
-		this.requested = false;
+		/** @type {MediaStreamAudioSourceNode | undefined} */
+		this.source = undefined;
 
 		/** @type {AnalyserNode} */
 		this.analyser = this.context.createAnalyser();
@@ -57,6 +59,9 @@ class Audio extends Input {
 		this.master = this.context.createGain();
 		this.master.connect(this.analyser);
 
+		this.running = false;
+		this._raf = null;
+
 		/** @type {AudioListener[]} */
 		this.listeners = [];
 
@@ -66,41 +71,101 @@ class Audio extends Input {
 		/** @type {number[]} */
 		this.taps = [];
 
-		this.bpm = 120;
 		this.time = 0;
 		this.elapsed = 0;
 		this.lastTap = performance.now();
-		this.beatsPerMeasure = 4;
+		this._bpm = 120;
+		this._beatsPerMeasure = 4;
 		this.bar = 0;
 		this.measure = 0;
+		this.playhead = 0;
+
+		const events = ['touchend', 'mousedown', 'click'];
+
+		const cleanup = () => {
+			events.forEach((e) =>
+				document.removeEventListener(e, unlock, true),
+			);
+		};
 
 		const unlock = () => {
+			if (this.context.state === 'running') {
+				cleanup();
+				return;
+			}
+
 			if (
 				this.context.state === 'suspended' ||
 				this.context.state === 'interrupted'
 			) {
-				this.context.resume();
-
-				document.removeEventListener('touchend', unlock, true);
-				document.removeEventListener('mousedown', unlock, true);
-				document.removeEventListener('click', unlock, true);
+				this.context.resume().then(() => {
+					if (this.context.state === 'running') {
+						cleanup();
+					}
+				});
 			}
 		};
 
-		document.addEventListener('touchend', unlock, true);
-		document.addEventListener('mousedown', unlock, true);
-		document.addEventListener('click', unlock, true);
+		events.forEach((e) => document.addEventListener(e, unlock, true));
+	}
 
-		document.addEventListener('touchend', unlock, true);
-		document.addEventListener('mousedown', unlock, true);
-		document.addEventListener('click', unlock, true);
+	/**
+	 *
+	 * @param {string} deviceId
+	 * @returns {Promise<MediaStream|null>}
+	 */
+	async connect(deviceId = 'default') {
+		this.disconnect();
 
-		if (hydrate(Audio.LOCAL_STORAGE_KEY_REQUEST) === 'true') {
-			this.request();
+		const id = ++this.connectionId;
+
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: {
+					deviceId,
+					echoCancellation: false,
+					noiseSuppression: false,
+				},
+				video: false,
+			});
+
+			if (id !== this.connectionId) {
+				stream.getTracks().forEach((track) => track.stop());
+				return null;
+			}
+
+			this.stream = stream;
+
+			this.source = this.context.createMediaStreamSource(this.stream);
+			this.source.connect(this.master);
+
+			return stream;
+		} catch (error) {
+			if (id === this.connectionId) {
+				console.error(error);
+			}
+
+			return null;
+		}
+	}
+
+	disconnect() {
+		this.connectionId++;
+
+		if (this.source) {
+			this.source.disconnect();
+			this.source = undefined;
+		}
+
+		if (this.stream) {
+			this.stream.getTracks().forEach((track) => track.stop());
+			this.stream = null;
 		}
 	}
 
 	start() {
+		if (this.running) return;
+
 		let lastTime = performance.now();
 
 		/**
@@ -108,41 +173,27 @@ class Audio extends Input {
 		 * @param {DOMHighResTimeStamp} time
 		 */
 		const run = (time) => {
-			let dt = time - lastTime;
+			if (!this.running) return;
+
+			const dt = time - lastTime;
 			lastTime = time;
 
 			this.update(time, dt);
 			this._raf = requestAnimationFrame(run);
 		};
 
+		this.running = true;
+
 		this._raf = requestAnimationFrame(run);
 	}
 
-	/**
-	 *
-	 * @param {import('../triggers/Trigger.js').Trigger} trigger
-	 */
-	add(trigger) {
-		super.add(trigger);
-
-		if (this.stream === null && this.pendingStream === null) {
-			this.request();
-		}
-	}
-
 	stop() {
+		this.running = false;
+
 		if (this._raf) {
 			cancelAnimationFrame(this._raf);
 			this._raf = null;
 		}
-
-		if (this.stream) {
-			this.stream.getTracks().forEach((track) => {
-				track.stop();
-			});
-		}
-
-		this.requested = false;
 	}
 
 	/**
@@ -150,36 +201,19 @@ class Audio extends Input {
 	 * @param {import('../triggers/Trigger.js').Trigger} trigger
 	 */
 	isTriggerValid(trigger) {
-		const { beatsPerMeasure } = this;
-		const barIndices = Array.from({ length: beatsPerMeasure }).map(
-			(_, index) => index,
-		);
 		const { repetition = 1, offset = 0 } = trigger.params;
+		const { beatsPerMeasure } = this;
 
-		let validBarIndices = [...barIndices];
+		const n = beatsPerMeasure;
+		const index = (((this.bar - Math.round(offset)) % n) + n) % n;
 
-		if (repetition !== 1) {
-			// the more the repetition, the more indices
-			const r = (1 - repetition) * beatsPerMeasure;
-
-			validBarIndices = validBarIndices.slice(
-				0,
-				validBarIndices.length - r,
-			);
-
-			// handle 2 / 4 without affecting others
-
-			if (repetition === -1) {
-				validBarIndices = [0, 2];
-			}
-
-			// handle offset
-			validBarIndices = validBarIndices.map(
-				(index) => (index + offset) % beatsPerMeasure,
-			);
+		if (repetition === -1) {
+			return index % 2 === 0;
 		}
 
-		return validBarIndices.includes(this.bar);
+		const count = Math.min(n, Math.max(1, Math.round(repetition * n)));
+
+		return index < count;
 	}
 
 	/**
@@ -193,30 +227,23 @@ class Audio extends Input {
 
 		const period = (60 / this.bpm) * 1000;
 
-		if (this.elapsed > period) {
-			this.elapsed = 0;
+		if (this.elapsed >= period) {
+			const beats = Math.floor(this.elapsed / period);
+
+			this.elapsed -= beats * period;
 			this.playhead = 0;
 
-			this.bar = this.bar < this.beatsPerMeasure - 1 ? this.bar + 1 : 0;
-			this.measure =
-				(this.bar === 0 ? this.measure + 1 : this.measure) %
-				this.beatsPerMeasure;
+			const n = this.beatsPerMeasure;
+			const total = this.bar + beats;
 
-			this.runTriggers(
-				{
-					bar: this.bar,
-					measure: this.measure,
-					playhead: this.playhead,
-					beatsPerMeasure: this.beatsPerMeasure,
-				},
-				{
-					eventName: 'onBPM',
-					filter: (trigger) => this.isTriggerValid(trigger),
-				},
-			);
+			this.bar = total % n;
+			this.measure =
+				(this.measure + Math.floor(total / n)) % this.measures;
+
+			this.runBeatTriggers();
 		}
 
-		this.playhead = this.elapsed / period;
+		this.playhead = Math.min(1, this.elapsed / period);
 
 		if (this.elapsed + deltaTime > period) {
 			this.playhead = 1;
@@ -296,6 +323,21 @@ class Audio extends Input {
 		});
 	}
 
+	runBeatTriggers() {
+		this.runTriggers(
+			{
+				bar: this.bar,
+				measure: this.measure,
+				playhead: this.playhead,
+				beatsPerMeasure: this.beatsPerMeasure,
+			},
+			{
+				eventName: 'onBPM',
+				filter: (trigger) => this.isTriggerValid(trigger),
+			},
+		);
+	}
+
 	/**
 	 *
 	 * @param {Uint8Array} data
@@ -306,21 +348,57 @@ class Audio extends Input {
 	getMean(data, start = 0, end = data.length) {
 		const cols = data.slice(start, end);
 
-		return (
-			data.reduce((sum, freq) => {
-				sum += freq / this.analyser.fftSize;
+		if (cols.length === 0) return 0;
 
-				return sum;
-			}, 0) / cols.length
-		);
+		return cols.reduce((sum, freq) => sum + freq / 255, 0) / cols.length;
+	}
+
+	/** @param {number} delta */
+	nudge(delta) {
+		const n = this.beatsPerMeasure;
+
+		const total = n * this.measures;
+
+		const index = this.measure * n + this.bar + delta;
+		const wrapped = ((index % total) + total) % total;
+
+		this.measure = Math.floor(wrapped / n);
+		this.bar = wrapped % n;
+		this.elapsed = 0;
+
+		this.runBeatTriggers();
+	}
+
+	/**
+	 * @param {number} measure
+	 * @param {number} bar
+	 */
+	seek(measure, bar) {
+		this.measure =
+			((measure % this.measures) + this.measures) % this.measures;
+		this.bar =
+			((bar % this.beatsPerMeasure) + this.beatsPerMeasure) %
+			this.beatsPerMeasure;
+		this.elapsed = 0;
+
+		this.runBeatTriggers();
 	}
 
 	/**
 	 *
 	 * @param {AudioListener} listener
+	 * @returns {() => void}
 	 */
 	onUpdate(listener) {
 		this.listeners.push(listener);
+
+		return () => {
+			const index = this.listeners.findIndex((l) => l === listener);
+
+			if (index >= 0) {
+				this.listeners.splice(index, 1);
+			}
+		};
 	}
 
 	async listDevices() {
@@ -333,61 +411,12 @@ class Audio extends Input {
 		return this.devices;
 	}
 
-	/**
-	 *
-	 * @param {string} deviceId
-	 * @returns {Promise<MediaStream|null>}
-	 */
-	async request(deviceId = 'default') {
-		if (this.stream) {
-			return this.stream;
-		}
-
-		if (this.pendingStream) {
-			return this.pendingStream;
-		}
-
-		this.pendingStream = navigator.mediaDevices
-			.getUserMedia({
-				audio: {
-					deviceId,
-					echoCancellation: false,
-					noiseSuppression: false,
-				},
-				video: false,
-			})
-			.then((stream) => {
-				this.stream = stream;
-				persist(Audio.LOCAL_STORAGE_KEY_REQUEST, 'true');
-
-				if (this.source) {
-					this.source.disconnect(this.master);
-				}
-
-				this.source = this.context.createMediaStreamSource(this.stream);
-				this.source.connect(this.master);
-
-				this.start();
-
-				return stream;
-			})
-			.catch((error) => {
-				persist(Audio.LOCAL_STORAGE_KEY_REQUEST, null);
-				console.error(error);
-
-				return null;
-			})
-			.finally(() => {
-				this.pendingStream = null;
-			});
-
-		return this.pendingStream;
-	}
-
 	resync() {
 		this.measure = 0;
 		this.bar = 0;
 		this.elapsed = 0;
+
+		this.runBeatTriggers();
 	}
 
 	tap() {
@@ -397,18 +426,45 @@ class Audio extends Input {
 		if (deltaTap < 2000) {
 			this.taps.push(deltaTap);
 
+			if (this.taps.length > 8) {
+				this.taps.shift();
+			}
+
 			let deltaAverage =
 				this.taps.reduce((acc, c) => acc + c, 0) / this.taps.length;
 			let bpm = Math.round((60 / deltaAverage) * 1000);
 
 			this.bpm = bpm;
-
-			this.resync();
 		} else {
 			this.taps = [];
 		}
 
+		this.resync();
+
 		this.lastTap = now;
+	}
+
+	get bpm() {
+		return this._bpm;
+	}
+
+	set bpm(value) {
+		if (!Number.isFinite(value)) return;
+
+		this._bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, value));
+	}
+
+	get beatsPerMeasure() {
+		return this._beatsPerMeasure;
+	}
+
+	set beatsPerMeasure(value) {
+		const beats = Math.round(value);
+
+		if (!Number.isFinite(beats) || beats < 1) return;
+
+		this._beatsPerMeasure = beats;
+		this.bar = this.bar % beats;
 	}
 }
 

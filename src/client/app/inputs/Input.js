@@ -84,11 +84,14 @@ export class Input {
 	 * @param {string} [opts.context]
 	 * @param {string} [opts.eventName]
 	 * @param {(trigger: Trigger, index: number) => boolean} [opts.filter]
-	 * @param {(trigger: Trigger, event: T) => Record<string, unknown>} [opts.onRun]
+	 * @param {(trigger: Trigger, event: T) => T} [opts.onRun]
 	 * @param {{ key?: string[]}} [opts.params]
 	 * @returns
 	 */
-	runTriggers(event, { context, eventName, filter, params = {} }) {
+	runTriggers(
+		event,
+		{ context, eventName, filter, params = {}, onRun = (_, e) => e },
+	) {
 		if (!this.enabled) return;
 
 		const keys = params.key ?? [];
@@ -120,7 +123,7 @@ export class Input {
 
 		triggers.forEach((trigger) => {
 			if (trigger.enabled) {
-				trigger.run(event);
+				trigger.run(onRun(trigger, event));
 			}
 		});
 	}

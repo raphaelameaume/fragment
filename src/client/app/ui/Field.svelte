@@ -58,6 +58,7 @@
 	 * @property {number} [max]
 	 * @property {number} [step]
 	 * @property {string} [suffix]
+	 * @property {string} [label]
 	 * @property {boolean} [locked]
 	 * @property {({value: unknown | undefined, label?: string, disabled?: boolean})[]|string[]|number[]} [options]
 	 */
@@ -66,13 +67,13 @@
 	 * @template T
 	 * @typedef {Object} Props
 	 * @property {string} key
-	 * @property {T} value
+	 * @property {T} [value]
 	 * @property {T} [initialValue]
 	 * @property {string|null} [context]
 	 * @property {FieldParams} [params]
 	 * @property {string|null} [type]
 	 * @property {boolean} [disabled]
-	 * @property {string|undefined} [displayName]
+	 * @property {string|undefined|null} [displayName]
 	 * @property {number|null} [index]
 	 * @property {(value: T) => void} [onchange]
 	 * @property {(event: MouseEvent) => void} [onclick]

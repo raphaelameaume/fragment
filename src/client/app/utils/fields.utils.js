@@ -70,10 +70,12 @@ export function inferFieldType({ type, value, params, key }) {
 	} else if (params.options && Array.isArray(params.options)) {
 		return 'select';
 	} else {
-		if (value === undefined || value === null) {
+		if (value === undefined) {
 			console.warn(`Field: value ${value} for ${key}`);
 			return undefined;
 		}
+
+		if (value === null) return undefined;
 
 		const isArray = Array.isArray(value);
 		const isObject = !isArray && typeof value === 'object';

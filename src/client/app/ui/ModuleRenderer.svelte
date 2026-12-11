@@ -1,5 +1,6 @@
 <script context="module">
 	export let moduleNames = [
+		'audio',
 		'monitor',
 		'params',
 		'midi',
@@ -14,6 +15,8 @@
 	import MidiPanel from '../modules/MidiPanel.svelte';
 	import Console from '../modules/Console.svelte';
 	import Params from '../modules/Params.svelte';
+	import Audio from '../modules/Audio.svelte';
+
 	let { id, name, headless = false, params = {} } = $props();
 
 	// const moduleList = {
@@ -40,6 +43,8 @@
 	<Params {id} {headless} {params} />
 {:else if name === 'midi'}
 	<MidiPanel {id} {headless} {params} />
+{:else if name === 'audio'}
+	<Audio {id} {headless} {params} />
 {:else}
 	<div class="module-renderer">
 		<header class="module-renderer-header">

@@ -29,7 +29,7 @@ export function hydrate(key, target = {}, defaultValue = {}) {
 
 			if (target && typeof data === 'object') {
 				Object.keys(data).forEach((key) => {
-					if (target[key] !== undefined) {
+					if (key in target) {
 						target[key] = data[key];
 					}
 				});

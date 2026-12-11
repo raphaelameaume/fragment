@@ -3,6 +3,19 @@
 	import { layout } from '../state/layout.svelte.js';
 	import { resize} from '../attachments/resize.js';
 
+	/** @typedef {Object} Props
+	 * @property {number} id
+	 * @property {string} name
+	 * @property {string} [slug]
+	 * @property {boolean} scrollable
+	 * @property {boolean} headless
+	 * @property {import('svelte').Snippet} [children]
+	 * @property {import('svelte').Snippet} [headerLeft]
+	 * @property {import('svelte').Snippet} [headerRight]
+	 * @property {() => void} [onresize]
+	 */
+
+	/** @type {Props} */
 	let {
 		id,
 		name,
@@ -12,7 +25,7 @@
 		children,
 		headerLeft,
 		headerRight,
-		onresize,
+		onresize = () => {},
 	} = $props();
 
 	const parent = getContext('parent');

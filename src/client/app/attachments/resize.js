@@ -1,5 +1,5 @@
 /**
- * @param {() => void} callback
+ * @param {ResizeObserverCallback} callback
  * @returns {import('svelte/attachments').Attachment<HTMLElement>}
  */
 export function resize(callback) {
