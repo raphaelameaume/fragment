@@ -18,6 +18,12 @@ class Audio {
 	bar = $state(0);
 	/** @type {number} */
 	measure = $state(0);
+	/** @type {number} */
+	minDecibels = $state(-100);
+	/** @type {number} */
+	maxDecibels = $state(-30);
+	/** @type {number} */
+	smoothing = $state(0.8);
 	/** @type {MediaDeviceInfo[]} */
 	devices = $state.raw([]);
 	/** @type {import('../triggers/Audio.js').AudioTrigger[]} */
@@ -40,6 +46,9 @@ class Audio {
 						bpm: this.bpm,
 						beatsPerMeasure: this.beatsPerMeasure,
 						gain: this.gain,
+						minDecibels: this.minDecibels,
+						maxDecibels: this.maxDecibels,
+						smoothing: this.smoothing,
 						running: this.running,
 						triggersTap: this.triggersTap,
 						triggersGain: this.triggersGain,
@@ -84,6 +93,14 @@ class Audio {
 
 			$effect(() => {
 				AudioInput.beatsPerMeasure = this.beatsPerMeasure;
+			});
+
+			$effect(() => {
+				AudioInput.smoothing = this.smoothing;
+			});
+
+			$effect(() => {
+				AudioInput.setDecibelRange(this.minDecibels, this.maxDecibels);
 			});
 
 			const off = AudioInput.onUpdate((data) => {
@@ -163,6 +180,18 @@ class Audio {
 		this.#bpm = AudioInput.bpm;
 		this.bar = AudioInput.bar;
 		this.measure = AudioInput.measure;
+	}
+
+	/**
+	 * @param {number} min
+	 * @param {number} max
+	 */
+	setDecibelRange(min, max) {
+		if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max)
+			return;
+
+		this.minDecibels = min;
+		this.maxDecibels = max;
 	}
 }
 

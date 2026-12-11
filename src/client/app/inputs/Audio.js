@@ -565,6 +565,55 @@ class Audio extends Input {
 	get nyquist() {
 		return this.context.sampleRate / 2;
 	}
+
+	get minDecibels() {
+		return this.analyser.minDecibels;
+	}
+
+	set minDecibels(value) {
+		this.analyser.minDecibels = Math.min(
+			value,
+			this.analyser.maxDecibels - 1,
+		);
+	}
+
+	get maxDecibels() {
+		return this.analyser.maxDecibels;
+	}
+
+	set maxDecibels(value) {
+		this.analyser.maxDecibels = Math.max(
+			value,
+			this.analyser.minDecibels + 1,
+		);
+	}
+
+	/**
+	 * @param {number} min
+	 * @param {number} max
+	 */
+	setDecibelRange(min, max) {
+		if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max)
+			return;
+
+		if (min >= this.analyser.maxDecibels) {
+			// moving the window up: raise max first
+			this.analyser.maxDecibels = max;
+			this.analyser.minDecibels = min;
+		} else {
+			// moving down or resizing: set min first
+			this.analyser.minDecibels = min;
+			this.analyser.maxDecibels = max;
+		}
+	}
+
+	get smoothing() {
+		return this.analyser.smoothingTimeConstant;
+	}
+
+	set smoothing(value) {
+		this.analyser.smoothingTimeConstant = Math.min(1, Math.max(0, value));
+	}
 }
 
 export default new Audio();

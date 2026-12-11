@@ -183,15 +183,16 @@
 	/>
 	<Field
 		key="gain"
-		value={fftGain}
+		value={fftGain * 100}
 		disabled={trigger.hot}
 		params={{
 			min: 0,
-			max: 10,
-			step: 0.001,
+			max: 500,
+			step: 1,
+			suffix: '%',
 		}}
 		onchange={(value) => {
-			trigger.params.gain = value;
+			trigger.params.gain = value / 100;
 			onchange?.(trigger);
 		}}
 	/>

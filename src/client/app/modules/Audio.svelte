@@ -204,7 +204,28 @@
 				],
 			}}
 			onchange={(value) => {
+				if (!AudioState.running) {
+					AudioState.running = true;
+				}
+
 				AudioState.deviceId = value;
+			}}
+		/>
+		<Field
+			key="dB"
+			value={[AudioState.minDecibels, AudioState.maxDecibels]}
+			params={{ min: -120, max: 0, step: 1, suffix: 'dB' }}
+			onchange={(value) => {
+				AudioState.minDecibels = value[0];
+				AudioState.maxDecibels = value[1];
+			}}
+		/>
+		<Field
+			key="smoothing"
+			value={AudioState.smoothing}
+			params={{ min: 0, max: 0.99, step: 0.01 }}
+			onchange={(value) => {
+				AudioState.smoothing = value;
 			}}
 		/>
 		<Field key="fft" displayName={null} value={null}>
