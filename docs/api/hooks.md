@@ -25,21 +25,23 @@ export let update = () => {
 Fragment takes care of removing the subscriptions between each change of the sketch so you don't need to, as long as they are declared inside `init()`.
 
 #### `onBeforeCapture`
-- Type: `(callback({ encoding: string, quality: number, count: number, index: number, pixelsPerInch: number }): function) => function`
+- Type: `(callback({ encoding: string, quality: number, count: number, index?: number, pixelsPerInch: number, exportDir?: string, params: { props: SketchProps } }): function) => function`
 
 Register a callback that will run before the canvas is captured (either through `Cmd+S` or the `Capture` button of the Exports module). Returns a function to unregister the callback.
 
 #### `onAfterCapture`
-- Type:  `(callback({ encoding: string, quality: number, count: number, index: number, pixelsPerInch: number }): function) => function`
+- Type:  `(callback({ name: string, encoding: string, quality: number, count: number, index?: number, pixelsPerInch: number, exportDir?: string, params: { props: SketchProps } }): function) => function`
 
 Register a callback that will run after the canvas is captured (either through `Cmd+S` or the `Capture` button of the Exports module). Returns a function to unregister the callback.
 
+`name` is the filename of the captured image, without its extension. When capturing several images, `index` is the position of the image in the batch; it is `undefined` for a single capture.
+
 #### `onBeforeRecord`
-- Type: `(callback({ encoding: string, quality: number, framerate: number })) => function`
+- Type: `(callback({ name: string, format: string, framerate: number, duration?: number, quality: number, codec: string, imageEncoding: string, exportDir?: string, params: { props: SketchProps } })) => function`
 
 Register a callback that will run before the canvas is recorded (either through `Ctrl+Shift+S` or the `Record` button of the Exports module). Returns a function to unregister the callback.
 
 #### `onAfterRecord`
-- Type: `(callback({ encoding: string, quality: number, framerate: number })) => function`
+- Type: `(callback({ name: string, format: string, framerate: number, duration?: number, quality: number, codec: string, imageEncoding: string, exportDir?: string, params: { props: SketchProps } })) => function`
 
 Register a callback that will run after the canvas is recorded (either through `Ctrl+Shift+S` or the `Record` button of the Exports module). Returns a function to unregister the callback.
