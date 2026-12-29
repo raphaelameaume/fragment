@@ -14,6 +14,12 @@ class SketchesManager {
 	sketches = $state({});
 	keys = $derived(Object.keys(this.sketches));
 	count = $derived(this.keys.length);
+	/** Key of the sketch selected in the active monitor, first one by default */
+	activeKey = $derived.by(() => {
+		const key = rendering.activeMonitor?.sketchKey;
+
+		return key && this.keys.includes(key) ? key : this.keys[0];
+	});
 
 	/**
 	 * Load a single sketch from a collection

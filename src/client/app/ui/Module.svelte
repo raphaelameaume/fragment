@@ -13,6 +13,7 @@
 		headerLeft,
 		headerRight,
 		onresize,
+		onclick,
 	} = $props();
 
 	const parent = getContext('parent');
@@ -32,6 +33,7 @@
 	class:scrollable
 	class:headless
 	class:editing={layout.editing}
+	{onclick}
 	bind:this={current.node}
 >
 	{#if !headless && name}

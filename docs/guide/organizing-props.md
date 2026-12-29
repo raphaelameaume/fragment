@@ -95,3 +95,7 @@ When a single group is defined, Fragment generates three filters by default:
 - "materials" (the custom group)
 
 Fragment preserves the selected group of each Params module across hot reloads and full page refreshes.
+
+## Multiple sketches
+
+When Fragment runs several sketches, the Params module displays the props of the sketch selected in the Monitor module. If the layout has several Monitor modules, it follows the last one that was clicked or whose sketch was changed.

@@ -107,10 +107,23 @@
 	});
 
 	$effect(() => {
+		if (monitor) {
+			monitor.sketchKey = key;
+		}
+	});
+
+	$effect(() => {
 		if (index === 0) {
 			checkForResize(rendering.resizing, dimensions);
 		}
 	});
+
+	function activate() {
+		// an output monitor has no sketch to follow
+		if (key !== 'output') {
+			rendering.activeMonitorID = monitorID;
+		}
+	}
 
 	/**
 	 *
@@ -132,6 +145,7 @@
 		sketchKey={key}
 		onchange={(event) => {
 			params.selected = event.target.value;
+			activate();
 		}}
 	/>
 {/snippet}
@@ -154,6 +168,7 @@
 	{headerLeft}
 	{headerRight}
 	{onresize}
+	onclick={activate}
 >
 	<!-- {#if selected && selected !== 'output'} -->
 	<SketchRenderer {key} {id} />

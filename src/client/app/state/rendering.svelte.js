@@ -46,6 +46,7 @@ export const SIZES = {
 /**
  * @typedef {object} Monitor
  * @property {number} id
+ * @property {string} [sketchKey] - Key of the sketch selected in the monitor
  * @property {{ width?: number, height?: number }} dimensions
  */
 
@@ -65,6 +66,16 @@ class Rendering {
 	refreshRate = $state(0);
 	/** @type {Monitor[]} */
 	monitors = $state([]);
+	/** @type {number|undefined} */
+	activeMonitorID = $state();
+	/**
+	 * Last monitor the user interacted with, first one by default
+	 * @type {Monitor|undefined}
+	 */
+	activeMonitor = $derived(
+		this.monitors.find((m) => m.id === this.activeMonitorID) ??
+			this.monitors[0],
+	);
 	/** @type {Render[]} */
 	renders = $state([]);
 

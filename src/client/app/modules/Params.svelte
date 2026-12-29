@@ -25,7 +25,7 @@
 		params = $bindable({}),
 	} = $props();
 
-	let key = $derived(sketchesManager.keys[0]);
+	let key = $derived(sketchesManager.activeKey);
 	let sketch = $derived(sketchesManager.sketches[key]);
 	let sketchProps = $derived(sketch?.props ?? {});
 
@@ -226,9 +226,11 @@
 					{/if}
 				{/if}
 			{/snippet}
-			{#each sketchPropsTree as sketchPropsTreeItem, index}
-				{@render sketchPropItem(index, sketchPropsTreeItem)}
-			{/each}
+			{#key key}
+				{#each sketchPropsTree as sketchPropsTreeItem, index}
+					{@render sketchPropItem(index, sketchPropsTreeItem)}
+				{/each}
+			{/key}
 		{/if}
 	{/if}
 </Module>
