@@ -1,4 +1,8 @@
-import { saveFiles } from '@fragment/utils/file.utils';
+import {
+	defaultFilenamePattern,
+	getFilenameParams,
+	saveFiles,
+} from '../utils/file.utils';
 import { screenshotCanvas, recordCanvas } from '../utils/canvas.utils';
 import { hydrate, persist } from './utils.svelte';
 
@@ -15,6 +19,10 @@ import { hydrate, persist } from './utils.svelte';
  * @property {number} quality
  * @property {number} pixelsPerInch
  * @property {number} count
+ * @property {number} [index] - Undefined when capturing a single image
+ * @property {string} [name] - Filename without extension, only known after a capture
+ * @property {string|undefined} exportDir
+ * @property {Record<any, any>} params
  */
 
 /** @typedef RecordParams
@@ -23,6 +31,10 @@ import { hydrate, persist } from './utils.svelte';
  * @property {ImageEncoding} imageEncoding,
  * @property {number} quality,
  * @property {number|undefined} duration,
+ * @property {string} codec,
+ * @property {string} name,
+ * @property {string|undefined} exportDir,
+ * @property {Record<any, any>} params,
  */
 
 /** @callback CaptureListener
@@ -139,7 +151,7 @@ class Exports {
 	 * @param {string} [options.filename]
 	 * @param {File[]} [options.files]
 	 * @param {boolean} [options.commit]
-	 * @param {import('../utils/canvas.utils').FilenamePattern} [options.pattern]
+	 * @param {import('../utils/file.utils').FilenamePattern} [options.pattern]
 	 * @param {string} [options.exportDir]
 	 * @param {Record<any, any>} [options.params]
 	 * @param {CaptureListener} [options.onStart]
@@ -157,7 +169,7 @@ class Exports {
 			filename,
 			files = [],
 			commit = false,
-			pattern,
+			pattern = defaultFilenamePattern,
 			exportDir,
 			params = {},
 			onStart = () => {},
@@ -168,31 +180,40 @@ class Exports {
 	) {
 		/** @type {CaptureParams} */
 		const captureParams = {
+			count,
 			encoding,
 			quality,
 			pixelsPerInch,
-			count,
+			exportDir,
+			params,
 		};
 
 		onStart?.(captureParams);
 
 		for (let i = 0; i < count; i++) {
-			onBeforeCapture?.(captureParams);
+			const index = count > 1 ? i : undefined;
+
+			onBeforeCapture?.({ ...captureParams, index });
+
+			// props can change in onBeforeCapture, so the name is computed after it
+			const name = pattern({
+				filename,
+				index,
+				...params,
+				...getFilenameParams(),
+			});
 
 			const file = screenshotCanvas(canvas, {
-				filename,
-				pattern,
-				exportDir,
-				index: count > 1 ? i : undefined,
-				params,
 				encoding,
 				quality,
 				pixelsPerInch,
+				name,
+				exportDir,
 			});
 
 			files.push(file);
 
-			onAfterCapture?.(captureParams);
+			onAfterCapture?.({ ...captureParams, index, name });
 		}
 
 		onComplete?.(captureParams);
@@ -215,7 +236,7 @@ class Exports {
 	 * @param {number} [options.quality]
 	 * @param {number} [options.duration]
 	 * @param {string} [options.filename]
-	 * @param {import('../utils/canvas.utils').FilenamePattern} [options.pattern]
+	 * @param {import('../utils/file.utils').FilenamePattern} [options.pattern]
 	 * @param {string} [options.exportDir]
 	 * @param {Record<any, any>} [options.params]
 	 * @param {import('@fragment/lib/canvas-recorder/MediaBunnyRecorder').VideoCodec} [options.codec]
@@ -229,15 +250,15 @@ class Exports {
 	record(
 		canvas,
 		{
-			framerate = this.framerate,
 			format = this.videoFormat,
-			imageEncoding = this.imageEncoding,
+			framerate = this.framerate,
+			duration,
 			quality = this.videoQuality,
 			codec = this.videoCodec,
 			realtime = this.realtime,
-			duration,
+			imageEncoding = this.imageEncoding,
 			filename,
-			pattern,
+			pattern = defaultFilenamePattern,
 			exportDir,
 			params = {},
 			onStart = () => {},
@@ -247,33 +268,45 @@ class Exports {
 			onAfterRecord = () => {},
 		},
 	) {
+		/** @type {string} */
+		let name;
+
+		try {
+			name = pattern({ filename, ...params, ...getFilenameParams() });
+		} catch (error) {
+			this.recording = false;
+			throw error;
+		}
+
 		/** @type RecordParams */
 		const recordParams = {
-			framerate,
 			format,
-			imageEncoding,
-			quality,
+			framerate,
 			duration,
+			quality,
+			codec,
+			imageEncoding,
+			name,
+			exportDir,
+			params,
 		};
 
 		return recordCanvas(canvas, {
-			params,
-			filename,
-			exportDir,
-			pattern,
-			realtime,
-			onTick,
-			framerate,
 			format,
-			codec,
-			imageEncoding,
-			quality,
+			framerate,
 			duration:
 				duration !== undefined ? duration * this.loopCount : undefined,
+			quality,
+			codec,
+			imageEncoding,
+			name,
+			exportDir,
+			realtime,
 			onStart: () => {
 				onStart?.(recordParams);
 				onBeforeRecord?.(recordParams);
 			},
+			onTick,
 			onComplete: () => {
 				this.recording = false;
 				onAfterRecord?.(recordParams);

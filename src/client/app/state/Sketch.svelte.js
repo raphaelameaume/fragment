@@ -64,7 +64,7 @@ const noop = () => {};
  * @property {(params: DrawParamsSketch) => void} [update]
  * @property {(params: InitParamsSketch) => void} [resize]
  * @property {() => void} [dispose]
- * @property {import('../utils/canvas.utils').FilenamePattern} [filenamePattern]
+ * @property {import('../utils/file.utils').FilenamePattern} [filenamePattern]
  * @property {SketchBuildConfig} [buildConfig]
  */
 

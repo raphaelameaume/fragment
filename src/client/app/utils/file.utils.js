@@ -166,6 +166,81 @@ export function getMimeType(extension) {
 }
 
 /**
+ * @typedef {Object} FilenameParams
+ * @property {string} year - Four-digit year
+ * @property {string} month - Two-digit month
+ * @property {string} day - Two-digit day
+ * @property {string} hours - Two-digit hours
+ * @property {string} minutes - Two-digit minutes
+ * @property {string} seconds - Two-digit seconds
+ * @property {string} timestamp - Full timestamp string
+ */
+
+/**
+ * @typedef {Object} PatternParams
+ * @property {number} [index] - Frame or sequence index
+ * @property {string} filename - Base filename
+ * @property {string} timestamp - Timestamp string
+ */
+
+/**
+ * @callback FilenamePattern
+ * @param {PatternParams & Record<string, any>} params - Pattern parameters
+ * @returns {string} Generated filename
+ */
+
+/**
+ * Get current date/time parameters for filename generation
+ * @returns {FilenameParams}
+ */
+export function getFilenameParams() {
+	const now = new Date();
+
+	const year = now.toLocaleString('default', { year: 'numeric' });
+	const month = now
+		.toLocaleString('default', { month: 'numeric' })
+		.padStart(2, `0`);
+	const day = now
+		.toLocaleString('default', { day: 'numeric' })
+		.padStart(2, '0');
+	const hours = now
+		.toLocaleString('default', { hour: 'numeric', hour12: false })
+		.split(' ')[0];
+	const minutes = now
+		.toLocaleString('default', { minute: 'numeric' })
+		.padStart(2, `0`);
+	const seconds = now
+		.toLocaleString('default', { second: 'numeric' })
+		.padStart(2, `0`);
+
+	const timestamp = `${year}.${month}.${day}-${hours}.${minutes}.${seconds}`;
+
+	return {
+		year,
+		month,
+		day,
+		hours,
+		minutes,
+		seconds,
+		timestamp,
+	};
+}
+
+/**
+ * Default filename pattern generator
+ * @type {FilenamePattern}
+ */
+export const defaultFilenamePattern = ({ index, filename, timestamp }) => {
+	let name = `${filename}.${timestamp}`;
+
+	if (typeof index === 'number' && !isNaN(index)) {
+		name += `-${index}`;
+	}
+
+	return name;
+};
+
+/**
  * Save file(s) in the browser using download
  * @param {File | File[]} files - Single file or array of files to save
  * @returns {Promise<void>}

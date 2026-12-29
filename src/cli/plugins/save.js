@@ -26,12 +26,20 @@ const exec = util.promisify(execSync);
  *
  * @param {object} [params]
  * @param {string} [params.cwd=process.cwd()] - Current working directory
- * @param {string} [params.inlineExportDir] - Directory path used for exports
+ * @param {string} [params.inlineExportDir] - Directory path used for exports from inline command
+ * @param {string} [params.configExportDir] - Directory path used for exports from config file
  * @returns {import('vite').Plugin}
  */
-export default function save({ cwd = process.cwd(), inlineExportDir } = {}) {
+export default function save({
+	cwd = process.cwd(),
+	inlineExportDir,
+	configExportDir,
+} = {}) {
 	/** @type {string|undefined} */
 	let inlineExportDirPath;
+	/** @type {string|undefined} */
+	let configExportDirPath;
+	let hasWarnedOverride = false;
 
 	/**
 	 * @param {string} directoryPath
@@ -54,18 +62,25 @@ export default function save({ cwd = process.cwd(), inlineExportDir } = {}) {
 
 		if (inlineExportDir) {
 			if (!inlineExportDirPath) {
-				inlineExportDirPath = resolveDirectory(inlineExportDir);
+				inlineExportDirPath = resolveDirectory(inlineExportDir, '');
 			}
 
 			directory = inlineExportDirPath;
 
-			if (exportDir) {
-				log.warning(
+			if (exportDir && !hasWarnedOverride) {
+				hasWarnedOverride = true;
+				log.warn(
 					`'exportDir' configuration from sketch has been overridden by --exportDir.`,
 				);
 			}
 		} else if (exportDir) {
 			directory = resolveDirectory(exportDir, dirname);
+		} else if (configExportDir) {
+			if (!configExportDirPath) {
+				configExportDirPath = resolveDirectory(configExportDir, '');
+			}
+
+			directory = configExportDirPath;
 		} else {
 			directory = cwd;
 		}

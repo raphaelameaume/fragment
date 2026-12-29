@@ -42,7 +42,7 @@ export const onAfterRecord = (listener, context = getContext()) => {
  * Screenshot the sketch it is called from
  * @param {object} options
  * @param {string} [options.filename]
- * @param {import('./utils/canvas.utils').FilenamePattern} [options.pattern]
+ * @param {import('./utils/file.utils').FilenamePattern} [options.pattern]
  * @param {string} [options.exportDir]
  * @param {number} [options.quality]
  */

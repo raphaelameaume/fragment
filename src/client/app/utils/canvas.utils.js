@@ -11,23 +11,9 @@ import { map } from './math.utils';
 import { createDataURLFromBlob, saveFiles } from './file.utils';
 
 /**
- * @typedef {Object} FilenameParams
- * @property {string} year - Four-digit year
- * @property {string} month - Two-digit month
- * @property {string} day - Two-digit day
- * @property {string} hours - Two-digit hours
- * @property {string} minutes - Two-digit minutes
- * @property {string} seconds - Two-digit seconds
- * @property {string} timestamp - Full timestamp string
- */
-
-/**
  * @typedef {Object} ScreenshotOptions
- * @property {string} [filename='Screenshot'] - Base filename
- * @property {number} [index] - Optional frame index
- * @property {FilenamePattern} [pattern] - Filename pattern function
+ * @property {string} [name='Screenshot'] - Filename without extension
  * @property {string} [exportDir] - Export directory path
- * @property {Record<string, any>} [params={}] - Additional parameters for pattern
  * @property {string} [encoding='png'] - Image encoding format
  * @property {number} [quality=100] - Image quality (1-100)
  * @property {number} [pixelsPerInch=72] - Image DPI
@@ -35,84 +21,19 @@ import { createDataURLFromBlob, saveFiles } from './file.utils';
 
 /**
  * @typedef {Object} RecordCanvasOptions
- * @property {string} [filename='output'] - Base filename for output
  * @property {import('../state/exports.svelte.js').VideoFormat} [format='mp4'] - Output format
  * @property {number} [framerate=25] - Frames per second
  * @property {number} [duration=Infinity] - Recording duration in seconds
  * @property {number} [quality=100] - Recording quality (1-100)
  * @property {boolean} [realtime=true]
- * @property {FilenamePattern} [pattern] - Filename pattern function
+ * @property {string} [name='Record'] - Filename without extension
  * @property {import('../lib/canvas-recorder/MediaBunnyRecorder').VideoCodec} [codec] - Video codec
  * @property {string} [exportDir] - Export directory path
  * @property {string} [imageEncoding] - Image encoding for frame exports
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderStartCallback} [onStart] - Callback when recording starts
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderTickCallback} [onTick] - Callback on each frame
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderCompleteCallback} [onComplete] - Callback when recording completes
- * @property {Record<string, any>} [params={}] - Additional parameters
  */
-/**
- * @typedef {Object} PatternParams
- * @property {number} [index] - Frame or sequence index
- * @property {string} filename - Base filename
- * @property {string} timestamp - Timestamp string
- */
-
-/**
- * @callback FilenamePattern
- * @param {PatternParams & Record<string, any>} params - Pattern parameters
- * @returns {string} Generated filename
- */
-
-/**
- * Get current date/time parameters for filename generation
- * @returns {FilenameParams}
- */
-export function getFilenameParams() {
-	const now = new Date();
-
-	const year = now.toLocaleString('default', { year: 'numeric' });
-	const month = now
-		.toLocaleString('default', { month: 'numeric' })
-		.padStart(2, `0`);
-	const day = now
-		.toLocaleString('default', { day: 'numeric' })
-		.padStart(2, '0');
-	const hours = now
-		.toLocaleString('default', { hour: 'numeric', hour12: false })
-		.split(' ')[0];
-	const minutes = now
-		.toLocaleString('default', { minute: 'numeric' })
-		.padStart(2, `0`);
-	const seconds = now
-		.toLocaleString('default', { second: 'numeric' })
-		.padStart(2, `0`);
-
-	const timestamp = `${year}.${month}.${day}-${hours}.${minutes}.${seconds}`;
-
-	return {
-		year,
-		month,
-		day,
-		hours,
-		minutes,
-		seconds,
-		timestamp,
-	};
-}
-
-/**
- * Default filename pattern generator
- * @type {FilenamePattern}
- */
-export const defaultFilenamePattern = ({ index, filename, timestamp }) => {
-	let name = `${filename}.${timestamp}`;
-
-	if (typeof index === 'number' && !isNaN(index)) {
-		name += `-${index}`;
-	}
-
-	return name;
-};
 
 /**
  * Capture and save a screenshot of a canvas
@@ -123,14 +44,11 @@ export const defaultFilenamePattern = ({ index, filename, timestamp }) => {
 export function screenshotCanvas(
 	canvas,
 	{
-		filename = 'Screenshot',
-		index,
-		pattern = defaultFilenamePattern,
-		exportDir,
-		params = {},
 		encoding = 'png',
 		quality = 100,
 		pixelsPerInch = 72,
+		name = 'Screenshot',
+		exportDir,
 	} = {},
 ) {
 	let { extension, dataURL } = exportCanvas(canvas, {
@@ -138,9 +56,6 @@ export function screenshotCanvas(
 		encodingQuality: map(quality, 1, 100, 0, 1),
 		pixelsPerInch,
 	});
-
-	let patternParams = getFilenameParams();
-	let name = pattern({ filename, index, ...params, ...patternParams });
 
 	return {
 		filename: `${name}${extension}`,
@@ -198,24 +113,20 @@ function recordFrames(canvas, options) {
 export function recordCanvas(
 	canvas,
 	{
-		filename = 'output',
 		format = 'mp4',
 		framerate = 25,
 		duration = Infinity,
 		quality = 100,
 		realtime = true,
-		pattern = defaultFilenamePattern,
 		codec = 'avc',
-		exportDir,
 		imageEncoding,
+		name = 'Record',
+		exportDir,
 		onStart = () => {},
 		onTick = () => {},
 		onComplete = () => {},
 	} = {},
 ) {
-	let patternParams = getFilenameParams();
-	let name = pattern({ filename, ...patternParams });
-
 	/**
 	 * Handle recording completion
 	 * @param {Blob | Blob[] | null} result - Recording result (blob or array of blobs)
