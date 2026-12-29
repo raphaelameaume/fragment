@@ -756,7 +756,7 @@ export class Render {
 		let patternParams = getFilenameParams();
 		let name = pattern({
 			filename,
-			params: { props },
+			props,
 			...patternParams,
 		});
 
@@ -793,9 +793,6 @@ export class Render {
 	}
 
 	async startRecording() {
-		this.paused = true;
-		this.recording = true;
-
 		const { sketch } = this;
 
 		if (this.record) {
@@ -838,11 +835,19 @@ export class Render {
 				this.recording = false;
 			},
 		});
+
+		this.paused = true;
+		this.recording = true;
 	}
 
 	stopRecording() {
 		if (this.record) {
 			this.record.stop();
+
+			// a recorder stopped before it started never calls onComplete
+			if (!this.record.started) {
+				this.record = null;
+			}
 		}
 
 		this.paused = false;

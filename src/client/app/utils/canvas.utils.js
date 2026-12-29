@@ -12,10 +12,8 @@ import { createDataURLFromBlob, saveFiles } from './file.utils';
 
 /**
  * @typedef {Object} ScreenshotOptions
- * @property {number} [index] - Optional frame index
  * @property {string} [name='Screenshot'] - Filename without extension
  * @property {string} [exportDir] - Export directory path
- * @property {Record<string, any>} [params={}] - Additional parameters
  * @property {string} [encoding='png'] - Image encoding format
  * @property {number} [quality=100] - Image quality (1-100)
  * @property {number} [pixelsPerInch=72] - Image DPI
@@ -35,7 +33,6 @@ import { createDataURLFromBlob, saveFiles } from './file.utils';
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderStartCallback} [onStart] - Callback when recording starts
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderTickCallback} [onTick] - Callback on each frame
  * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderCompleteCallback} [onComplete] - Callback when recording completes
- * @property {Record<string, any>} [params={}] - Additional parameters
  */
 
 /**
@@ -47,13 +44,11 @@ import { createDataURLFromBlob, saveFiles } from './file.utils';
 export function screenshotCanvas(
 	canvas,
 	{
-		index,
 		encoding = 'png',
 		quality = 100,
 		pixelsPerInch = 72,
 		name = 'Screenshot',
 		exportDir,
-		params = {},
 	} = {},
 ) {
 	let { extension, dataURL } = exportCanvas(canvas, {
@@ -127,7 +122,6 @@ export function recordCanvas(
 		imageEncoding,
 		name = 'Record',
 		exportDir,
-		params = {},
 		onStart = () => {},
 		onTick = () => {},
 		onComplete = () => {},

@@ -19,7 +19,8 @@ import { hydrate, persist } from './utils.svelte';
  * @property {number} quality
  * @property {number} pixelsPerInch
  * @property {number} count
- * @property {string} name
+ * @property {number} [index] - Undefined when capturing a single image
+ * @property {string} [name] - Filename without extension, only known after a capture
  * @property {string|undefined} exportDir
  * @property {Record<any, any>} params
  */
@@ -177,16 +178,12 @@ class Exports {
 			onAfterCapture = () => {},
 		} = {},
 	) {
-		const patternParams = getFilenameParams();
-		const name = pattern({ filename, ...patternParams });
-
 		/** @type {CaptureParams} */
 		const captureParams = {
 			count,
 			encoding,
 			quality,
 			pixelsPerInch,
-			name,
 			exportDir,
 			params,
 		};
@@ -194,21 +191,29 @@ class Exports {
 		onStart?.(captureParams);
 
 		for (let i = 0; i < count; i++) {
-			onBeforeCapture?.(captureParams);
+			const index = count > 1 ? i : undefined;
+
+			onBeforeCapture?.({ ...captureParams, index });
+
+			// props can change in onBeforeCapture, so the name is computed after it
+			const name = pattern({
+				filename,
+				index,
+				...params,
+				...getFilenameParams(),
+			});
 
 			const file = screenshotCanvas(canvas, {
-				index: count > 1 ? i : undefined,
 				encoding,
 				quality,
 				pixelsPerInch,
 				name,
 				exportDir,
-				params,
 			});
 
 			files.push(file);
 
-			onAfterCapture?.(captureParams);
+			onAfterCapture?.({ ...captureParams, index, name });
 		}
 
 		onComplete?.(captureParams);
@@ -263,8 +268,15 @@ class Exports {
 			onAfterRecord = () => {},
 		},
 	) {
-		const patternParams = getFilenameParams();
-		const name = pattern({ filename, ...patternParams });
+		/** @type {string} */
+		let name;
+
+		try {
+			name = pattern({ filename, ...params, ...getFilenameParams() });
+		} catch (error) {
+			this.recording = false;
+			throw error;
+		}
 
 		/** @type RecordParams */
 		const recordParams = {
@@ -287,10 +299,8 @@ class Exports {
 			quality,
 			codec,
 			imageEncoding,
-			filename,
+			name,
 			exportDir,
-			pattern,
-			params,
 			realtime,
 			onStart: () => {
 				onStart?.(recordParams);
