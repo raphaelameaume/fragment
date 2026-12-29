@@ -2,10 +2,10 @@ import type { UserConfig } from 'vite';
 
 export type TemplateName =
 	| 'blank'
-	| 'default'
+	| '2d'
 	| 'fragment-gl'
 	| 'p5'
-	| 'p5-gl'
+	| 'p5-webgl'
 	| 'three-fragment'
 	| 'three-orthographic'
 	| 'three-perspective';

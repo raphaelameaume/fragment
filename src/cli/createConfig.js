@@ -13,10 +13,11 @@ import sketches from './plugins/sketches.js';
 /** @type import('../types/config.js').Config */
 export const DEFAULT_CONFIG = {
 	port: 3000,
-	open: false,
+	// left undefined to not override `vite.server.open`
+	open: undefined,
 	exportDir: undefined,
 	create: {
-		template: 'default',
+		template: '2d',
 		typescript: undefined,
 	},
 	build: {
@@ -25,9 +26,10 @@ export const DEFAULT_CONFIG = {
 		base: undefined,
 		prompts: true,
 	},
+	// left undefined to fall back to `port` and `open`
 	preview: {
-		port: 3000,
-		open: false,
+		port: undefined,
+		open: undefined,
 	},
 	vite: {},
 };
@@ -61,7 +63,7 @@ export async function loadConfig({ cwd, filepath }) {
 		}
 
 		if (!resolvedPath) {
-			return {};
+			return DEFAULT_CONFIG;
 		}
 
 		let configFile = path.relative(cwd, resolvedPath);
@@ -77,7 +79,7 @@ export async function loadConfig({ cwd, filepath }) {
 		return mergeConfig(DEFAULT_CONFIG, config, false);
 	} catch (error) {
 		log.error(error instanceof Error ? error.message : String(error));
-		return {};
+		return DEFAULT_CONFIG;
 	}
 }
 
