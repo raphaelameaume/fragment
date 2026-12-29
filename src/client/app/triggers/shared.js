@@ -30,14 +30,20 @@ export function getContext() {
 		}
 
 		for (let i = 0; i < callstack.length; i++) {
+			// keep the longest match, as a filename can include another one
+			let matchLength = 0;
+
 			for (let j = 0; j < sketchFiles.length; j++) {
 				const sketchFile = getFilename(sketchFiles[j]);
 				const extension = getFileExtension(sketchFile);
 				const filename = sketchFile.split(`.${extension}`)[0];
 
-				if (callstack[i].includes(filename)) {
-					context = sketchFile;
-					break;
+				if (
+					filename.length > matchLength &&
+					callstack[i].includes(filename)
+				) {
+					context = sketchFiles[j];
+					matchLength = filename.length;
 				}
 			}
 		}
