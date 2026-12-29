@@ -144,7 +144,8 @@ export async function run(
 				console.log();
 				server.close();
 				stop();
-				run(entry, options);
+				// the browser has already been opened on first start
+				run(entry, { ...options, open: false });
 			}
 		});
 
