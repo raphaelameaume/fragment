@@ -1,7 +1,5 @@
 import { displayError } from '../state/errors.svelte.js';
 
-import { sketches as all } from 'virtual:sketches';
-
 import Sketch from './Sketch.svelte.js';
 import { rendering } from './rendering.svelte.js';
 
@@ -100,5 +98,7 @@ class SketchesManager {
 	}
 }
 
+// Sketches are loaded from Init.svelte. Importing them here would create a cycle
+// (sketches > hooks > sketchesManager > sketches), and make Vite instantiate a
+// second manager when a sketch is hot reloaded.
 export let sketchesManager = new SketchesManager();
-sketchesManager.loadAll(all);

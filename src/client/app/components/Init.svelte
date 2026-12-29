@@ -1,7 +1,7 @@
 <script>
 	import { assignSketchFiles } from '../triggers/shared.js';
 	import { sketchesManager } from '../state/sketches.svelte.js';
-	import { onSketchReload } from 'virtual:sketches';
+	import { sketches, onSketchReload } from 'virtual:sketches';
 	import { getFilename } from '../utils/file.utils.js';
 	import '../utils/glslErrors.js';
 
@@ -14,6 +14,8 @@
 			sketchesManager.sketches[key].save();
 		});
 	});
+
+	sketchesManager.loadAll(sketches);
 
 	onSketchReload(({ sketches }) => {
 		sketchesManager.loadAll(sketches);

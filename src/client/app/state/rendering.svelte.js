@@ -604,6 +604,7 @@ export class Render {
 			const { params } = this;
 
 			try {
+				sketch.clearListeners();
 				await sketch.load(params);
 				await sketch.setup(params);
 

@@ -871,6 +871,16 @@ class Sketch {
 	}
 
 	/**
+	 * Remove the listeners registered by a previous setup
+	 */
+	clearListeners() {
+		this.beforeCapture.length = 0;
+		this.beforeRecord.length = 0;
+		this.afterCapture.length = 0;
+		this.afterRecord.length = 0;
+	}
+
+	/**
 	 * @param {import('./exports.svelte').CaptureListener} fn
 	 */
 	onBeforeCapture(fn) {
