@@ -17,14 +17,14 @@ fragment sketch.js --config custom/path/to/config.js
 
 ## Config options
 
-### server.port
+### port
 
 - Type: `number`
 - Default: `3000`
 
 Specify the server port.
 
-### server.open
+### open
 
 - Type: `boolean`
 - Default: `false`
@@ -40,8 +40,8 @@ Override directory used for exports.
 
 ### create.template
 
-- Type: `'blank' | 'default' | 'fragment-gl' | 'p5' | 'p5-gl' | 'three-fragment' | 'three-orthographic' | 'three-perspective'`
-- Default: `'default'`
+- Type: `'blank' | '2d' | 'fragment-gl' | 'p5' | 'p5-webgl' | 'three-fragment' | 'three-orthographic' | 'three-perspective'`
+- Default: `'2d'`
 
 Pre-populate template choice in create prompts.
 
@@ -83,14 +83,14 @@ Toggle interactive prompts in build prompts.
 ### preview.port
 
 - Type: `number`
-- Default: `3000`
+- Default: value of [`port`](#port)
 
 Specify the preview server port.
 
 ### preview.open
 
 - Type: `boolean`
-- Default: `false`
+- Default: value of [`open`](#open)
 
 Flag to open the application in the browser when the preview server starts.
 

@@ -18,6 +18,7 @@ fragment create [filename]
 |---|---|
 |`--template, -t`| Pre-populate template choice (default: `2d`)(`string`). Check out [Templates](/docs/api/templates.md) for available options |
 |`--typescript`| Pre-populate TypeScript support choice (default: `false`)(`boolean`)|
+|`--config`| Path to Fragment config file (default: `undefined`)(`string`) |
 
 #### Example
 
@@ -46,7 +47,7 @@ fragment run [filename]
 |`--template, -t`| Pre-populate template choice in create prompts (default: `2d`)(`string`)|
 |`--typescript`| Pre-populate TypeScript support choice in create prompts (default: `false`)(`boolean`)|
 |`--build, -b`| Redirect to build workflow (default: `false`)(`boolean`) |
-|`--development, -dev`| Run Fragment in development mode (default: `false`)(`boolean`) |
+|`--development, --dev`| Run Fragment in development mode (default: `false`)(`boolean`) |
 |`--outDir`| Pre-populate out directory in build prompts (default: `[/[sketch-name]`)(`string`)|
 |`--emptyOutDir`| Pre-populate flag to empty outDir before static build in build prompts (default: `true`)(`boolean`)|
 |`--base`| Pre-populate base public path in build prompts (default: `undefined`)(`string`) |
@@ -72,11 +73,12 @@ fragment build [filename]
 
 | Flag | Description |
 |---|---|
-|`--development`| Run Fragment in development mode (default: `false`)(`boolean`)|
+|`--development, --dev`| Run Fragment in development mode (default: `false`)(`boolean`)|
 |`--outDir`| Pre-populate out directory (default: `[/[sketch-name]`)(`string`)|
-|`--emptyOutDir`| Pre-populate flag to empty outDir before static build (default: `false`)(`boolean`)|
+|`--emptyOutDir`| Pre-populate flag to empty outDir before static build (default: `true`)(`boolean`)|
 |`--base`| Pre-populate base public path (default: `undefined`)(`string`)|
 |`--prompts`| Enable interactive prompts (default: `true`)(`boolean`)|
+|`--config`| Path to Fragment config file (default: `undefined`)(`string`) |
 
 ### `fragment preview`
 
@@ -87,6 +89,14 @@ Start a local server to preview a sketch built locally with `fragment build`.
 ```bash
 fragment preview [directory]
 ```
+
+#### Options
+
+| Flag | Description |
+|---|---|
+|`--port, -p`| Specify the server port (default: `3000`)(`number`) |
+|`--open, -o`| Flag to open the application in the browser when the server starts (default: `false`)(`boolean`) |
+|`--config`| Path to Fragment config file (default: `undefined`)(`string`) |
 
 ## Templates
 
