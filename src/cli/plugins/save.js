@@ -39,6 +39,7 @@ export default function save({
 	let inlineExportDirPath;
 	/** @type {string|undefined} */
 	let configExportDirPath;
+	let hasWarnedOverride = false;
 
 	/**
 	 * @param {string} directoryPath
@@ -65,6 +66,13 @@ export default function save({
 			}
 
 			directory = inlineExportDirPath;
+
+			if (exportDir && !hasWarnedOverride) {
+				hasWarnedOverride = true;
+				log.warn(
+					`'exportDir' configuration from sketch has been overridden by --exportDir.`,
+				);
+			}
 		} else if (exportDir) {
 			directory = resolveDirectory(exportDir, dirname);
 		} else if (configExportDir) {
