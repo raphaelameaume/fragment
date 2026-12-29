@@ -20,7 +20,7 @@ prog.version(`${version}`);
 prog.command('run [entry]', '', { default: true })
 	.describe('Run an existing sketch')
 	.option('-n, --new', 'Redirect to create workflow', false)
-	.option('-t, --template', 'Pre-populate template choice in create prompts', '2d')
+	.option('-t, --template', 'Pre-populate template choice in create prompts')
 	.option('--typescript', 'Pre-populate TypeScript support choice in create prompts')
 	.option('-b, --build', 'Redirect to build workflow', false)
 	.option('-dev, --development', 'Run Fragment in development mode', false)
@@ -63,7 +63,7 @@ prog.command('run [entry]', '', { default: true })
 
 prog.command('create [entry]')
 	.describe('Create a new sketch')
-	.option('-t, --template', 'Pre-populate template choice', '2d')
+	.option('-t, --template', 'Pre-populate template choice')
 	.option('--typescript', 'Pre-populate TypeScript support choice')
 	.option('--config', 'Path to Fragment config file')
 	.action((entry = '', options) => {
@@ -106,4 +106,7 @@ prog.command('preview [directory]')
 		});
 	});
 
-prog.parse(process.argv);
+// Declared here rather than with default values, which would take precedence over the config file
+prog.parse(process.argv, {
+	boolean: ['open', 'prompts', 'typescript', 'emptyOutDir'],
+});

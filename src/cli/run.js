@@ -20,23 +20,26 @@ import hotShaderReplacement from './plugins/hot-shader-replacement.js';
  * @param {string} entry
  * @param {object} [options={}]
  * @param {boolean} [options.development]
- * @param {string} [options.exportDir]
  * @param {number} [options.port]
  * @param {boolean} [options.open]
+ * @param {string} [options.exportDir]
  * @param {string} [options.configFilepath]
  * @returns {Promise<void>}
  */
-export async function run(entry, { development, exportDir, port, open, configFilepath } = {}) {
+export async function run(
+	entry,
+	{ development, port, open, exportDir, configFilepath } = {},
+) {
+	const cwd = process.cwd();
+	const command = 'run';
+	const prefix = log.prefix(command);
+
+	const options = { exportDir, development, port, open, configFilepath };
+
 	/** @type {import('./createWebSocketServer.js').FragmentWebSocketServer | undefined} */
 	let fragmentServer;
 	/** @type {import('node:fs').FSWatcher} */
 	let watcher;
-
-	const cwd = process.cwd();
-	const command = `run`;
-	const prefix = log.prefix(command);
-
-	const options = { exportDir, development, port, open, configFilepath };
 
 	const stop = () => {
 		fragmentServer?.close();
@@ -117,9 +120,13 @@ export async function run(entry, { development, exportDir, port, open, configFil
 					__FRAGMENT_PORT__: fragmentServer.port,
 				},
 				plugins: [
-					hotSketchReload({ cwd, }),
+					hotSketchReload({ cwd }),
 					hotShaderReplacement({ cwd, wss: fragmentServer }),
-					save({ cwd, inlineExportDir: exportDir, configExportDir: fragmentConfig.exportDir }),
+					save({
+						cwd,
+						inlineExportDir: exportDir,
+						configExportDir: fragmentConfig.exportDir,
+					}),
 				],
 			}),
 		);
@@ -137,7 +144,8 @@ export async function run(entry, { development, exportDir, port, open, configFil
 				console.log();
 				server.close();
 				stop();
-				run(entry, options);
+				// the browser has already been opened on first start
+				run(entry, { ...options, open: false });
 			}
 		});
 

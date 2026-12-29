@@ -36,9 +36,13 @@ import {
  * @param {string} [options.configFilepath]
  * @returns {Promise<void>}
  */
-export async function create(entry, { templateName, typescript, configFilepath } = {}) {
+export async function create(
+	entry,
+	{ templateName, typescript, configFilepath } = {},
+) {
 	const cwd = process.cwd();
-	const prefix = log.prefix('create');
+	const command = 'create';
+	const prefix = log.prefix(command);
 
 	try {
 		log.message(`${magenta(entry)}\n`, prefix);
@@ -48,7 +52,8 @@ export async function create(entry, { templateName, typescript, configFilepath }
 			filepath: configFilepath,
 		});
 
-		typescript = typescript ?? fragmentConfig.typescript;
+		templateName = templateName ?? fragmentConfig.create?.template;
+		typescript = typescript ?? fragmentConfig.create?.typescript;
 
 		/** @type {string|undefined} */
 		let dir;

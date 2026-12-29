@@ -12,15 +12,18 @@ import hotShaderReplacement from './plugins/hot-shader-replacement.js';
  * Build a sketch for production
  * @param {string} entry
  * @param {object} [options={}]
- * @param {boolean} options.development
- * @param {string} options.outDir
- * @param {boolean} options.emptyOutDir
- * @param {string} options.base
- * @param {boolean} options.prompts
- * @param {string} options.configFilepath
+ * @param {boolean} [options.development]
+ * @param {string} [options.outDir]
+ * @param {boolean} [options.emptyOutDir]
+ * @param {string} [options.base]
+ * @param {boolean} [options.prompts]
+ * @param {string} [options.configFilepath]
  * @returns {Promise<void>}
  */
-export async function build(entry, { development, outDir, emptyOutDir, base, prompts, configFilepath } = {}) {
+export async function build(
+	entry,
+	{ development, outDir, emptyOutDir, base, prompts, configFilepath } = {},
+) {
 	const cwd = process.cwd();
 	const command = 'build';
 	const prefix = log.prefix(command);
@@ -37,9 +40,13 @@ export async function build(entry, { development, outDir, emptyOutDir, base, pro
 			filepath: configFilepath,
 		});
 
-		base = base ?? fragmentConfig.base;
-		outDir = outDir ?? fragmentConfig.outDir ?? entries[0].split(path.extname(entries[0]))[0];
-		emptyOutDir = emptyOutDir ?? fragmentConfig.emptyOutDir;
+		outDir =
+			outDir ??
+			fragmentConfig.build?.outDir ??
+			entries[0].split(path.extname(entries[0]))[0];
+		emptyOutDir = emptyOutDir ?? fragmentConfig.build?.emptyOutDir;
+		base = base ?? fragmentConfig.build?.base;
+		prompts = prompts ?? fragmentConfig.build?.prompts;
 
 		if (prompts) {
 			const outDirAnswer = await p.text({

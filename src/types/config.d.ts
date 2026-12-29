@@ -1,13 +1,32 @@
 import type { UserConfig } from 'vite';
 
+export type TemplateName =
+	| 'blank'
+	| '2d'
+	| 'fragment-gl'
+	| 'p5'
+	| 'p5-webgl'
+	| 'three-fragment'
+	| 'three-orthographic'
+	| 'three-perspective';
+
 export interface Config {
-	typescript?: boolean;
-	outDir?: string;
-	emptyOutDir?: boolean;
-	base?: string;
-	prompts?: boolean;
-	exportDir?: string;
 	port?: number;
 	open?: boolean;
+	exportDir?: string;
+	create?: {
+		template?: TemplateName;
+		typescript?: boolean;
+	};
+	build?: {
+		outDir?: string;
+		emptyOutDir?: boolean;
+		base?: string;
+		prompts?: boolean;
+	};
+	preview?: {
+		port?: number;
+		open?: boolean;
+	};
 	vite?: UserConfig;
 }
