@@ -2,6 +2,7 @@
 	import Module from '../ui/Module.svelte';
 	import Field from '../ui/Field.svelte';
 	import FieldGroup from '../ui/FieldGroup.svelte';
+	import SketchProps from '../ui/SketchProps.svelte';
 	import { layout } from '../state/layout.svelte';
 	import {
 		IMAGE_ENCODINGS,
@@ -10,6 +11,7 @@
 		getCodecsForFormat,
 	} from '../state/exports.svelte';
 	import { rendering } from '../state/rendering.svelte';
+	import { sketchesManager } from '../state/sketches.svelte';
 
 	let { id = layout.getID(), headless = false } = $props();
 
@@ -19,6 +21,8 @@
 	let recordLabel = $derived(
 		exports.recording ? LABEL_RECORDING : LABEL_RECORD,
 	);
+
+	let sketch = $derived(sketchesManager.sketches[sketchesManager.activeKey]);
 
 	let sketchDuration = $derived(
 		rendering.renders.length === 1
@@ -178,4 +182,7 @@
 			params={{ label: recordLabel, triggerable: false }}
 		/>
 	</FieldGroup>
+	{#if sketch}
+		<SketchProps {sketch} module="exports" />
+	{/if}
 </Module>

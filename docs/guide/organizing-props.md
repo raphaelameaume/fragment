@@ -96,6 +96,25 @@ When a single group is defined, Fragment generates three filters by default:
 
 Fragment preserves the selected group of each Params module across hot reloads and full page refreshes.
 
+## Exports module
+
+Props that only matter for exports can be displayed in the Exports module, below the image and video settings, by setting `module` to `'exports'`. Folders work the same way as in the Params module.
+
+```js
+export let props = {
+	count: {
+		value: 12,
+	},
+	caption: {
+		value: 'Untitled',
+		folder: 'metadata',
+		module: 'exports', // <- Fragment will put the "metadata" folder in the Exports module
+	},
+};
+```
+
+These props are no longer displayed in the Params module. As a [build](../api/CLI.md#build) doesn't have an Exports module, they can't be changed from its interface.
+
 ## Multiple sketches
 
-When Fragment runs several sketches, the Params module displays the props of the sketch selected in the Monitor module. If the layout has several Monitor modules, it follows the last one that was clicked or whose sketch was changed.
+When Fragment runs several sketches, the Params and Exports modules display the props of the sketch selected in the Monitor module. If the layout has several Monitor modules, they follow the last one that was clicked or whose sketch was changed.

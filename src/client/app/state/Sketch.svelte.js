@@ -24,6 +24,7 @@ const noop = () => {};
  * @property {string|undefined} [group]
  * @property {string|undefined} [type]
  * @property {string|undefined} [folder]
+ * @property {'exports'|undefined} [module]
  * @property {string|null|undefined} [displayName]
  * @property {boolean|(() => boolean)} [hidden]
  * @property {boolean|(() => boolean)} [disabled]
@@ -79,6 +80,7 @@ const noop = () => {};
  * @property {string|undefined} group
  * @property {string|undefined} type
  * @property {string|undefined} folder
+ * @property {'exports'|undefined} module
  * @property {string|null|undefined} displayName
  * @property {boolean | (() => boolean)} hidden
  * @property {(() => boolean)} __hidden
@@ -426,6 +428,7 @@ class Sketch {
 			group,
 			type,
 			folder,
+			module,
 			displayName,
 		} = instanceProp;
 
@@ -481,6 +484,7 @@ class Sketch {
 			triggers,
 			group,
 			folder,
+			module,
 			displayName,
 			triggersCollapsed: true,
 		};

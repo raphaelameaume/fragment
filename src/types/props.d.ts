@@ -7,6 +7,8 @@ type BaseProp<Value, Params, Type> = {
 	displayName?: string | null;
 	folder?: string;
 	group?: string;
+	/** Module the prop is displayed in, instead of Params */
+	module?: 'exports';
 	onChange?: PropOnChange<Value, Params>;
 };
 

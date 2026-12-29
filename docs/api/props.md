@@ -151,6 +151,12 @@ Set the group of the prop. Check out [Organizing props - Folders](/docs/guide/or
 
 Set the group of the prop. Check out [Organizing props](/docs/guide/organizing-props#groups) for details.
 
+### `module`
+
+- Type: `"exports"`
+
+Displays the prop in the Exports module instead of the Params module. Check out [Organizing props - Exports module](/docs/guide/organizing-props#exports-module) for details.
+
 ### `type`
 
 - Type: `"select" | "number" | "vec" | "checkbox" | "text" | "textarea" | "list" | "color" | "button" | "download" | "import" | "image" | "interval"`
