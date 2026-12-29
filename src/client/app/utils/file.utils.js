@@ -1,7 +1,7 @@
 /**
  * @typedef {Object} File
  * @property {string} filename
- * @property {string} data
+ * @property {string|Blob} data - Text, Data URL with a base64 encoding, or Blob
  * @property {string} [exportDir]
  * @property {string} [encoding]
  * @property {Blob} [blob]
@@ -159,6 +159,7 @@ export function getFileExtension(path) {
 export function getMimeType(extension) {
 	if (extension === 'json') return 'application/json';
 	if (extension === 'txt') return 'text';
+	if (extension === 'svg') return 'image/svg+xml';
 	if (extension === 'png') return 'image/png';
 	if (extension === 'jpeg' || extension === 'jpg') return 'image/jpeg';
 
@@ -241,6 +242,25 @@ export const defaultFilenamePattern = ({ index, filename, timestamp }) => {
 };
 
 /**
+ * Keep the files from a value returned by a hook, which can be anything
+ * @param {any} value - Single file or array of files
+ * @param {object} [options]
+ * @param {string} [options.exportDir] - Export directory of files that don't have one
+ * @returns {File[]}
+ */
+export function createFiles(value, { exportDir } = {}) {
+	const files = Array.isArray(value) ? value : [value];
+
+	return files
+		.filter(
+			(file) =>
+				typeof file?.filename === 'string' &&
+				(typeof file.data === 'string' || file.data instanceof Blob),
+		)
+		.map((file) => ({ ...file, exportDir: file.exportDir ?? exportDir }));
+}
+
+/**
  * Save file(s) in the browser using download
  * @param {File | File[]} files - Single file or array of files to save
  * @returns {Promise<void>}
@@ -249,9 +269,16 @@ export async function saveInBrowser(files) {
 	/**
 	 * @param {File} file
 	 */
-	async function saveFile({ filename, data, blob }) {
+	async function saveFile({ filename, data, encoding, blob }) {
 		if (!blob) {
-			blob = await createBlobFromDataURL(data);
+			if (data instanceof Blob) {
+				blob = data;
+			} else if (encoding === 'base64') {
+				blob = await createBlobFromDataURL(data);
+			} else {
+				const type = getMimeType(getFileExtension(filename));
+				blob = new Blob([data], { type });
+			}
 		}
 
 		downloadBlob(blob, { filename });
@@ -265,6 +292,25 @@ export async function saveInBrowser(files) {
 }
 
 /**
+ * Replace a Blob by a Data URL, so the file can be sent to Fragment save plugin
+ * @param {File} file
+ * @returns {Promise<File & { data: string }>}
+ */
+async function serializeFile(file) {
+	const { data } = file;
+
+	if (!(data instanceof Blob)) {
+		return /** @type {File & { data: string }} */ (file);
+	}
+
+	return {
+		...file,
+		data: await createDataURLFromBlob(data),
+		encoding: 'base64',
+	};
+}
+
+/**
  * Save files to disk by sending them to Fragment save plugin. Fallback to saveInBrowser if fails
  * @param {File[]} [files=[]]
  * @param {string[]} [out=[]]
@@ -272,10 +318,15 @@ export async function saveInBrowser(files) {
  */
 export async function saveFiles(files = [], out = [], { commit = false } = {}) {
 	if (__DEV__) {
+		files = await Promise.all(files.map(serializeFile));
 		files.forEach((file) => {
 			if (!file.size) {
 				const errorMargin = 1.3;
-				file.size = estimateFileSize(file.data, errorMargin);
+				file.size =
+					file.encoding === 'base64'
+						? estimateFileSize(file.data, errorMargin)
+						: (new Blob([file.data]).size / 1024 / 1024) *
+							errorMargin;
 			}
 		});
 

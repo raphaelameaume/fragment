@@ -26,9 +26,22 @@ declare module '@fragment/hooks' {
 		imageEncoding: string;
 	};
 
+	type ExtraFile = {
+		/** Filename with extension */
+		filename: string;
+		data: string | Blob;
+		/** Set to `base64` when `data` is a Data URL */
+		encoding?: 'base64';
+		/** Defaults to the directory of the captured image */
+		exportDir?: string;
+	};
+
 	type Listener<P extends Parameters> = (parameters: P) => Function | void;
 	type CaptureListener = Listener<CaptureParameters>;
-	type AfterCaptureListener = Listener<AfterCaptureParameters>;
+	/** Files returned by the listener are saved with the captured image */
+	type AfterCaptureListener = (
+		parameters: AfterCaptureParameters,
+	) => ExtraFile | ExtraFile[] | Function | void;
 	type RecordListener = Listener<RecordParameters>;
 
 	function onBeforeCapture(listener: CaptureListener, context?: string): void;

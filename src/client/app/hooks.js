@@ -13,7 +13,7 @@ export const onBeforeCapture = (listener, context = getContext()) => {
 
 /**
  * Register a callback to be called after capturing
- * @param {(params: import('./state/exports.svelte').CaptureParams) => void} listener - The callback function to execute after capture
+ * @param {import('./state/exports.svelte').AfterCaptureListener} listener - The callback function to execute after capture. It can return one or more files to save with the image
  * @param {string} [context] - The sketch context (defaults to current context)
  */
 export const onAfterCapture = (listener, context = getContext()) => {

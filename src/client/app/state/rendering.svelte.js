@@ -732,8 +732,10 @@ export class Render {
 				this.renderSketch();
 			},
 			onAfterCapture: (params) => {
-				sketch.afterCapture.forEach((fn) => fn(params));
+				const files = sketch.afterCapture.flatMap((fn) => fn(params));
 				this.renderSketch();
+
+				return files;
 			},
 		});
 	}

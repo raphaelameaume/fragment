@@ -1,6 +1,7 @@
 import {
 	defaultFilenamePattern,
 	getFilenameParams,
+	createFiles,
 	saveFiles,
 } from '../utils/file.utils';
 import { screenshotCanvas, recordCanvas } from '../utils/canvas.utils';
@@ -39,6 +40,11 @@ import { hydrate, persist } from './utils.svelte';
 
 /** @callback CaptureListener
  * @param {CaptureParams} params
+ */
+
+/** @callback AfterCaptureListener
+ * @param {CaptureParams} params
+ * @returns {any} File or files to save with the image, any other value is ignored
  */
 
 /** @callback RecordListener
@@ -157,7 +163,7 @@ class Exports {
 	 * @param {CaptureListener} [options.onStart]
 	 * @param {CaptureListener} [options.onComplete]
 	 * @param {CaptureListener} [options.onBeforeCapture]
-	 * @param {CaptureListener} [options.onAfterCapture]
+	 * @param {AfterCaptureListener} [options.onAfterCapture]
 	 */
 	async screenshot(
 		canvas,
@@ -213,7 +219,13 @@ class Exports {
 
 			files.push(file);
 
-			onAfterCapture?.({ ...captureParams, index, name });
+			const extraFiles = onAfterCapture?.({
+				...captureParams,
+				index,
+				name,
+			});
+
+			files.push(...createFiles(extraFiles, { exportDir }));
 		}
 
 		onComplete?.(captureParams);

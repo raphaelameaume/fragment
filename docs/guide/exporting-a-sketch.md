@@ -52,6 +52,21 @@ export let filenamePattern = ({ filename, timestamp, props }) => {
 
 ```
 
+## Saving extra files with an image
+
+A sketch can save its own files next to each exported image, such as a caption, its data or a vector version. Return them from [`onAfterCapture`](../api/hooks.md#onaftercapture), which receives the `name` of the image:
+
+```js
+import { onAfterCapture } from '@fragment/hooks';
+
+export let init = () => {
+  onAfterCapture(({ name }) => ({
+    filename: `${name}.json`,
+    data: JSON.stringify(points),
+  }));
+};
+```
+
 ## Exporting a video
 
 Fragment can export MP4, MOV, MKV, WEBM and GIF videos, as well as frame sequences (PNG, JPEG, WEBP) for external compositing.
