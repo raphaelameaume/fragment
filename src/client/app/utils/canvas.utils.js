@@ -3,27 +3,48 @@ https://github.com/mattdesl/canvas-sketch/blob/24f6bb2bbdfdfd72a698a0b8a0962ad84
 */
 
 import { VIDEO_FORMATS } from '../state/exports.svelte';
-import GIFRecorder from '../lib/canvas-recorder/GIFRecorder';
-import FrameRecorder from '../lib/canvas-recorder/FrameRecorder';
-import MediaBunnyRecorder from '../lib/canvas-recorder/MediaBunnyRecorder';
+import { GIFRecorder } from '../lib/canvas-recorder/GIFRecorder';
+import { FrameRecorder } from '../lib/canvas-recorder/FrameRecorder';
+import { MediaBunnyRecorder } from '../lib/canvas-recorder/MediaBunnyRecorder';
 import { exportCanvas } from '../lib/canvas-recorder/utils';
 import { map } from './math.utils';
 import { createDataURLFromBlob, saveFiles } from './file.utils';
 
 /**
- *
- * @param {HTMLCanvasElement} canvas
- * @param {object} options
- * @param {number} [options.index]
- * @param {string} [options.encoding='png']
- * @param {number} [options.quality=100]
- * @param {number} [options.pixelsPerInch=72]
- * @param {string} [options.name='Screenshot']
- * @param {string} [options.exportDir]
- * @param {object} [options.params={}]
- * @param {Promise<string[]>}
+ * @typedef {Object} ScreenshotOptions
+ * @property {number} [index] - Optional frame index
+ * @property {string} [name='Screenshot'] - Filename without extension
+ * @property {string} [exportDir] - Export directory path
+ * @property {Record<string, any>} [params={}] - Additional parameters
+ * @property {string} [encoding='png'] - Image encoding format
+ * @property {number} [quality=100] - Image quality (1-100)
+ * @property {number} [pixelsPerInch=72] - Image DPI
  */
-export async function screenshotCanvas(
+
+/**
+ * @typedef {Object} RecordCanvasOptions
+ * @property {import('../state/exports.svelte.js').VideoFormat} [format='mp4'] - Output format
+ * @property {number} [framerate=25] - Frames per second
+ * @property {number} [duration=Infinity] - Recording duration in seconds
+ * @property {number} [quality=100] - Recording quality (1-100)
+ * @property {boolean} [realtime=true]
+ * @property {string} [name='Record'] - Filename without extension
+ * @property {import('../lib/canvas-recorder/MediaBunnyRecorder').VideoCodec} [codec] - Video codec
+ * @property {string} [exportDir] - Export directory path
+ * @property {string} [imageEncoding] - Image encoding for frame exports
+ * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderStartCallback} [onStart] - Callback when recording starts
+ * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderTickCallback} [onTick] - Callback on each frame
+ * @property {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderCompleteCallback} [onComplete] - Callback when recording completes
+ * @property {Record<string, any>} [params={}] - Additional parameters
+ */
+
+/**
+ * Capture and save a screenshot of a canvas
+ * @param {HTMLCanvasElement} canvas - The canvas to capture
+ * @param {ScreenshotOptions} [options={}] - Screenshot options
+ * @returns {{ filename: string, exportDir: string | undefined, data: string, encoding: string }}
+ */
+export function screenshotCanvas(
 	canvas,
 	{
 		index,
@@ -41,23 +62,20 @@ export async function screenshotCanvas(
 		pixelsPerInch,
 	});
 
-	const files = [
-		{
-			filename: `${name}${extension}`,
-			exportDir,
-			data: dataURL,
-			encoding: 'base64',
-		},
-	];
-
-	try {
-		await saveFiles(files);
-	} catch (error) {
-		console.error(`[fragment] Error while saving screenshot.`);
-		console.log(error);
-	}
+	return {
+		filename: `${name}${extension}`,
+		exportDir,
+		data: dataURL,
+		encoding: 'base64',
+	};
 }
 
+/**
+ * Record video using MediaBunny recorder
+ * @param {HTMLCanvasElement} canvas - The canvas to record
+ * @param {import('../lib/canvas-recorder/MediaBunnyRecorder').MediaBunnyRecorderOptions} options - Recording options
+ * @returns {MediaBunnyRecorder}
+ */
 function record(canvas, options) {
 	let recorder = new MediaBunnyRecorder(canvas, options);
 	recorder.start();
@@ -65,6 +83,12 @@ function record(canvas, options) {
 	return recorder;
 }
 
+/**
+ * Record GIF animation
+ * @param {HTMLCanvasElement} canvas - The canvas to record
+ * @param {import('../lib/canvas-recorder/CanvasRecorder').CanvasRecorderOptions} options - Recording options
+ * @returns {GIFRecorder}
+ */
 function recordGIF(canvas, options) {
 	let recorder = new GIFRecorder(canvas, options);
 	recorder.start();
@@ -72,6 +96,12 @@ function recordGIF(canvas, options) {
 	return recorder;
 }
 
+/**
+ * Record individual frames
+ * @param {HTMLCanvasElement} canvas - The canvas to record
+ * @param {import('../lib/canvas-recorder/FrameRecorder').FrameRecorderOptions} options - Recording options
+ * @returns {FrameRecorder}
+ */
 function recordFrames(canvas, options) {
 	let recorder = new FrameRecorder(canvas, options);
 	recorder.start();
@@ -80,22 +110,10 @@ function recordFrames(canvas, options) {
 }
 
 /**
- *
- * @param {HTMLCanvasElement} canvas
- * @param {object} options
- * @param {string} [options.format='mp4']
- * @param {number} [options.framerate=25]
- * @param {number} [options.duration=Infinity]
- * @param {number} [options.quality=100]
- * @param {string} [options.codec]
- * @param {string} [options.imageEncoding]
- * @param {string} [options.name='Record']
- * @param {string} [options.exportDir]
- * @param {object} [options.params={}]
- * @param {function} [options.onStart]
- * @param {function} [options.onTick]
- * @param {function} [options.onComplete]
- * @param {Promise<string[]>}
+ * Start recording canvas output
+ * @param {HTMLCanvasElement} canvas - The canvas to record
+ * @param {RecordCanvasOptions} [options={}] - Recording options
+ * @returns {MediaBunnyRecorder | GIFRecorder | FrameRecorder | undefined}
  */
 export function recordCanvas(
 	canvas,
@@ -104,7 +122,8 @@ export function recordCanvas(
 		framerate = 25,
 		duration = Infinity,
 		quality = 100,
-		codec,
+		realtime = true,
+		codec = 'avc',
 		imageEncoding,
 		name = 'Record',
 		exportDir,
@@ -114,6 +133,11 @@ export function recordCanvas(
 		onComplete = () => {},
 	} = {},
 ) {
+	/**
+	 * Handle recording completion
+	 * @param {Blob | Blob[] | null} result - Recording result (blob or array of blobs)
+	 * @returns {Promise<void>}
+	 */
 	async function complete(result) {
 		const files = [];
 
@@ -135,7 +159,7 @@ export function recordCanvas(
 					encoding: 'base64',
 				});
 			}
-		} else {
+		} else if (result) {
 			const blob = result;
 			const data = await createDataURLFromBlob(blob);
 
@@ -149,7 +173,7 @@ export function recordCanvas(
 		}
 
 		await saveFiles(files);
-		onComplete();
+		onComplete(result);
 	}
 
 	const options = {
@@ -157,6 +181,7 @@ export function recordCanvas(
 		format,
 		duration,
 		quality,
+		realtime,
 		onStart,
 		onTick,
 		onComplete: complete,

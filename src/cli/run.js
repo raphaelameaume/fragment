@@ -7,11 +7,11 @@ import {
 	FRAGMENT_DIRECTORY,
 } from './createFragmentFile.js';
 import { getEntries } from './getEntries.js';
-import { log, magenta, bold, cyan, red } from './log.js';
+import { log, magenta, bold, cyan } from './log.js';
 import save from './plugins/save.js';
 import * as p from './prompts.js';
 import { prettifyTime } from './utils.js';
-import { start as startWebSocketServer } from './ws.js';
+import { createWebSocketServer } from './createWebSocketServer.js';
 import hotSketchReload from './plugins/hot-sketch-reload.js';
 import hotShaderReplacement from './plugins/hot-shader-replacement.js';
 
@@ -19,14 +19,15 @@ import hotShaderReplacement from './plugins/hot-shader-replacement.js';
  * Run a sketch
  * @param {string} entry
  * @param {object} [options={}]
- * @param {boolean} options.development
- * @param {number} options.exportDir
- * @param {number} options.port
- * @param {boolean} options.open
- * @param {string} options.configFilepath
+ * @param {boolean} [options.development]
+ * @param {string} [options.exportDir]
+ * @param {number} [options.port]
+ * @param {boolean} [options.open]
+ * @param {string} [options.configFilepath]
  * @returns {Promise<void>}
  */
 export async function run(entry, { development, exportDir, port, open, configFilepath } = {}) {
+	/** @type {import('./createWebSocketServer.js').FragmentWebSocketServer | undefined} */
 	let fragmentServer;
 	/** @type {import('node:fs').FSWatcher} */
 	let watcher;
@@ -87,9 +88,7 @@ export async function run(entry, { development, exportDir, port, open, configFil
 			await createTsConfigFile(cwd);
 		}
 
-		fragmentServer = await startWebSocketServer({
-			cwd,
-		});
+		fragmentServer = await createWebSocketServer();
 
 		const config = await createConfig(
 			entries,
@@ -125,7 +124,9 @@ export async function run(entry, { development, exportDir, port, open, configFil
 			}),
 		);
 
-		watcher = fs.watch(cwd, (eventType, filename) => {
+		watcher = fs.watch(cwd, (_, filename) => {
+			if (!filename) return;
+
 			if (
 				['fragment.config.js', 'fragment.config.ts'].includes(
 					filename,
@@ -152,11 +153,11 @@ export async function run(entry, { development, exportDir, port, open, configFil
 
 		const { resolvedUrls } = server;
 
-		let urls = [
-			...resolvedUrls.local.map(
+		const urls = [
+			...(resolvedUrls?.local ?? []).map(
 				(url) => `${bold('Local')}:   ${bold(cyan(url))}`,
 			),
-			...resolvedUrls.network.map(
+			...(resolvedUrls?.network ?? []).map(
 				(url) => `${bold('Network')}: ${bold(cyan(url))}`,
 			),
 		];

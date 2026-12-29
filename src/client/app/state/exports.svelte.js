@@ -1,9 +1,53 @@
-import { getFilenameParams, defaultFilenamePattern } from '../utils/file.utils';
+import {
+	defaultFilenamePattern,
+	getFilenameParams,
+	saveFiles,
+} from '../utils/file.utils';
 import { screenshotCanvas, recordCanvas } from '../utils/canvas.utils';
 import { hydrate, persist } from './utils.svelte';
 
+/**
+ * @typedef {'png' | 'jpeg' | 'webp'} ImageEncoding
+ */
+
+/**
+ * @typedef {'frames'|'mp4' | 'webm' | 'gif' | 'mkv' | 'mov' } VideoFormat
+ */
+
+/** @typedef CaptureParams
+ * @property {ImageEncoding} encoding
+ * @property {number} quality
+ * @property {number} pixelsPerInch
+ * @property {number} count
+ * @property {string} name
+ * @property {string|undefined} exportDir
+ * @property {Record<any, any>} params
+ */
+
+/** @typedef RecordParams
+ * @property {number} framerate,
+ * @property {string} format,
+ * @property {ImageEncoding} imageEncoding,
+ * @property {number} quality,
+ * @property {number|undefined} duration,
+ * @property {string} codec,
+ * @property {string} name,
+ * @property {string|undefined} exportDir,
+ * @property {Record<any, any>} params,
+ */
+
+/** @callback CaptureListener
+ * @param {CaptureParams} params
+ */
+
+/** @callback RecordListener
+ * @param {RecordParams} params
+ */
+
+/** @type {ImageEncoding[]} */
 export const IMAGE_ENCODINGS = ['png', 'jpeg', 'webp'];
 
+/** @type {Record<string, VideoFormat>} */
 export const VIDEO_FORMATS = {
 	FRAMES: 'frames',
 	MP4: 'mp4',
@@ -13,6 +57,7 @@ export const VIDEO_FORMATS = {
 	MOV: 'mov',
 };
 
+/** @type {Record<string, import('../lib/canvas-recorder/MediaBunnyRecorder').VideoCodec>} */
 export const VIDEO_CODECS = {
 	AVC: 'avc',
 	HEVC: 'hevc',
@@ -21,6 +66,7 @@ export const VIDEO_CODECS = {
 	AV1: 'av1',
 };
 
+/** @type {Map<import('../lib/canvas-recorder/MediaBunnyRecorder').VideoCodec, string[]>} */
 export const VIDEO_CODECS_FORMATS = new Map();
 VIDEO_CODECS_FORMATS.set(VIDEO_CODECS.AVC, ['mp4', 'mkv', 'mov']);
 VIDEO_CODECS_FORMATS.set(VIDEO_CODECS.HEVC, ['mp4', 'mkv', 'mov']);
@@ -47,11 +93,13 @@ export function getCodecsForFormat(format) {
 
 class Exports {
 	imageEncoding = $state(IMAGE_ENCODINGS[0]);
+	/** @type {VideoFormat} */
 	videoFormat = $state(VIDEO_FORMATS.MP4);
 	pixelsPerInch = $state(72);
 	framerate = $state(60);
-	useDuration = $state(true);
 	duration = $state(1);
+	durationSource = $state('manual');
+	realtime = $state(true);
 	loopCount = $state(1);
 	imageQuality = $state(100);
 	videoQuality = $state(100);
@@ -59,6 +107,7 @@ class Exports {
 	imageCount = $state(1);
 	recording = $state(false);
 	capturing = $state(false);
+	committing = $state(false);
 	imageCollapsed = $state(false);
 	videoCollapsed = $state(false);
 
@@ -72,8 +121,9 @@ class Exports {
 						videoFormat: this.videoFormat,
 						pixelsPerInch: this.pixelsPerInch,
 						framerate: this.framerate,
-						useDuration: this.useDuration,
 						duration: this.duration,
+						durationSource: this.durationSource,
+						realtime: this.realtime,
 						loopCount: this.loopCount,
 						imageQuality: this.imageQuality,
 						videoQuality: this.videoQuality,
@@ -89,6 +139,25 @@ class Exports {
 		hydrate(this.key, this);
 	}
 
+	/**
+	 *
+	 * @param {HTMLCanvasElement} canvas
+	 * @param {object} [options]
+	 * @param {number} [options.count]
+	 * @param {ImageEncoding} [options.encoding]
+	 * @param {number} [options.quality]
+	 * @param {number} [options.pixelsPerInch]
+	 * @param {string} [options.filename]
+	 * @param {File[]} [options.files]
+	 * @param {boolean} [options.commit]
+	 * @param {import('../utils/file.utils').FilenamePattern} [options.pattern]
+	 * @param {string} [options.exportDir]
+	 * @param {Record<any, any>} [options.params]
+	 * @param {CaptureListener} [options.onStart]
+	 * @param {CaptureListener} [options.onComplete]
+	 * @param {CaptureListener} [options.onBeforeCapture]
+	 * @param {CaptureListener} [options.onAfterCapture]
+	 */
 	async screenshot(
 		canvas,
 		{
@@ -97,6 +166,8 @@ class Exports {
 			quality = this.imageQuality,
 			pixelsPerInch = this.pixelsPerInch,
 			filename,
+			files = [],
+			commit = false,
 			pattern = defaultFilenamePattern,
 			exportDir,
 			params = {},
@@ -109,6 +180,7 @@ class Exports {
 		const patternParams = getFilenameParams();
 		const name = pattern({ filename, ...patternParams });
 
+		/** @type {CaptureParams} */
 		const captureParams = {
 			count,
 			encoding,
@@ -119,12 +191,12 @@ class Exports {
 			params,
 		};
 
-		onStart(captureParams);
+		onStart?.(captureParams);
 
 		for (let i = 0; i < count; i++) {
-			onBeforeCapture(captureParams);
+			onBeforeCapture?.(captureParams);
 
-			await screenshotCanvas(canvas, {
+			const file = screenshotCanvas(canvas, {
 				index: count > 1 ? i : undefined,
 				encoding,
 				quality,
@@ -134,12 +206,42 @@ class Exports {
 				params,
 			});
 
-			onAfterCapture(captureParams);
+			files.push(file);
+
+			onAfterCapture?.(captureParams);
 		}
 
-		onComplete(captureParams);
+		onComplete?.(captureParams);
+
+		try {
+			await saveFiles(files, [], { commit });
+		} catch (error) {
+			console.error(`[fragment] Error while saving screenshot.`);
+			console.log(error);
+		}
 	}
 
+	/**
+	 *
+	 * @param {HTMLCanvasElement} canvas
+	 * @param {object} options
+	 * @param {number} [options.framerate]
+	 * @param {VideoFormat} [options.format]
+	 * @param {ImageEncoding} [options.imageEncoding]
+	 * @param {number} [options.quality]
+	 * @param {number} [options.duration]
+	 * @param {string} [options.filename]
+	 * @param {import('../utils/file.utils').FilenamePattern} [options.pattern]
+	 * @param {string} [options.exportDir]
+	 * @param {Record<any, any>} [options.params]
+	 * @param {import('@fragment/lib/canvas-recorder/MediaBunnyRecorder').VideoCodec} [options.codec]
+	 * @param {boolean} [options.realtime]
+	 * @param {RecordListener} [options.onStart]
+	 * @param {RecordListener} [options.onComplete]
+	 * @param {RecordListener} [options.onBeforeRecord]
+	 * @param {RecordListener} [options.onAfterRecord]
+	 * @param {(params: { time: number, deltaTime: number }) => void} [options.onTick]
+	 */
 	record(
 		canvas,
 		{
@@ -148,6 +250,7 @@ class Exports {
 			duration,
 			quality = this.videoQuality,
 			codec = this.videoCodec,
+			realtime = this.realtime,
 			imageEncoding = this.imageEncoding,
 			filename,
 			pattern = defaultFilenamePattern,
@@ -163,6 +266,7 @@ class Exports {
 		const patternParams = getFilenameParams();
 		const name = pattern({ filename, ...patternParams });
 
+		/** @type RecordParams */
 		const recordParams = {
 			format,
 			framerate,
@@ -178,7 +282,8 @@ class Exports {
 		return recordCanvas(canvas, {
 			format,
 			framerate,
-			duration: duration * this.loopCount,
+			duration:
+				duration !== undefined ? duration * this.loopCount : undefined,
 			quality,
 			codec,
 			imageEncoding,
@@ -186,15 +291,16 @@ class Exports {
 			exportDir,
 			pattern,
 			params,
+			realtime,
 			onStart: () => {
-				onStart(recordParams);
-				onBeforeRecord(recordParams);
+				onStart?.(recordParams);
+				onBeforeRecord?.(recordParams);
 			},
 			onTick,
 			onComplete: () => {
 				this.recording = false;
-				onAfterRecord(recordParams);
-				onComplete(recordParams);
+				onAfterRecord?.(recordParams);
+				onComplete?.(recordParams);
 			},
 		});
 	}

@@ -1,37 +1,42 @@
 import { WebGLRenderer, Scene } from 'three';
-import { client } from '@fragment/client';
+import { client } from '../client';
 import { getShaderPath } from '../utils/glsl.utils';
 import { clearError } from '../state/errors.svelte';
 
 /**
- * @typedef {object} MountParamsThreeRenderer
+ * @typedef {object} MountParamsTHREERenderer
+ * @property {Scene} scene
  * @property {HTMLCanvasElement} canvas
- * @property {THREE.Scene} scene
- * @property {THREE.WebGLRenderer} renderer
+ * @property {WebGLRenderer} renderer
  */
 
 /**
- * @typedef {object} PreviewThreeRenderer
- * @property {number} id
- * @property {THREE.Scene} scene
- * @property {THREE.WebGLrenderer} renderer
- * @property {rendered} boolean
+ * @typedef {import('../state/rendering.svelte').PreviewParamsRenderer & MountParamsTHREERenderer} PreviewParamsTHREERenderer
  */
 
-/** @type {PreviewThreeRenderer[]} */
+/**
+ * @typedef {object} PreviewTHREERenderer
+ * @property {number} id
+ * @property {Scene} scene
+ * @property {WebGLRenderer} renderer
+ * @property {boolean} rendered
+ */
+
+/**
+ * @typedef {import('three').Material & {
+ *   vertexShader?: string,
+ *   fragmentShader?: string,
+ * }} ShaderLikeMaterial
+ */
+
+/** @type {PreviewTHREERenderer[]} */
 let previews = [];
 
 /**
- * @param {object} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLDivElement} params.container
- * @param {number} params.width
- * @param {number} params.height
- * @param {number} params.pixelRatio
- * @returns {MountParamsThreeRenderer}
+ * @param {PreviewParamsTHREERenderer} params
+ * @returns {MountParamsTHREERenderer}
  */
-export let onMountPreview = ({ id, canvas }) => {
+export let onMountPreview = ({ id }) => {
 	let renderer = new WebGLRenderer({ antialias: true });
 
 	const render = renderer.render;
@@ -59,10 +64,7 @@ export let onMountPreview = ({ id, canvas }) => {
 };
 
 /**
- * @param {MountParamsThreeRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLDivElement} params.container
+ * @param {{id: number}} params
  */
 export let onBeforeUpdatePreview = ({ id }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -73,10 +75,7 @@ export let onBeforeUpdatePreview = ({ id }) => {
 };
 
 /**
- * @param {MountParamsThreeRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLDivElement} params.container
+ * @param {{id: number}} params
  */
 export let onAfterUpdatePreview = ({ id }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -94,12 +93,7 @@ export let onAfterUpdatePreview = ({ id }) => {
 };
 
 /**
- * @param {MountParamsThreeRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {number} params.width
- * @param {number} params.height
- * @param {number} params.pixelRatio
+ * @param {PreviewParamsTHREERenderer} params
  */
 export let onResizePreview = ({ id, width, height, pixelRatio }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -112,10 +106,7 @@ export let onResizePreview = ({ id, width, height, pixelRatio }) => {
 };
 
 /**
- * @param {MountParamsThreeRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLElement} params.container
+ * @param {{ id: number }} params
  */
 export let onDestroyPreview = ({ id }) => {
 	const previewIndex = previews.findIndex((p) => p.id === id);
@@ -123,7 +114,11 @@ export let onDestroyPreview = ({ id }) => {
 
 	if (preview) {
 		const { renderer } = preview;
-		clearError(renderer.getContext().__uuid);
+		const context =
+			/** @type {import('@fragment/utils/glslErrors').FragmentWebGLRenderingContext} */ (
+				renderer.getContext()
+			);
+		clearError(context.__uuid);
 		renderer.dispose();
 		renderer.forceContextLoss();
 		previews.splice(previewIndex, 1);
@@ -131,37 +126,55 @@ export let onDestroyPreview = ({ id }) => {
 };
 
 /* HOT SHADER RELOADING */
+/** @type {import('src/cli/plugins/hot-shader-replacement').ShaderUpdate[]} */
 let _shaderUpdates = [];
 
+function clearShaderUpdates() {
+	_shaderUpdates = [];
+}
+
+/**
+ * @param {ShaderLikeMaterial|undefined} material
+ */
+function verifyMaterial(material) {
+	if (!material) return;
+
+	/** @type {('vertexShader' | 'fragmentShader')[]} */
+	const shaderKeys = ['vertexShader', 'fragmentShader'];
+
+	shaderKeys.forEach((key) => {
+		const shader = /** @type {string} */ (material[key]);
+		const shaderPath = getShaderPath(shader);
+		const shaderUpdate = _shaderUpdates.find(
+			(shaderUpdate) => shaderUpdate.filepath === shaderPath,
+		);
+
+		if (shaderUpdate && shaderPath) {
+			if (__CWD__) {
+				console.log(
+					`[fragment-plugin-hsr] hsr update ${shaderPath.replace(
+						__CWD__,
+						'',
+					)}`,
+				);
+			}
+			material[key] = shaderUpdate.source;
+			material.needsUpdate = true;
+		}
+	});
+}
+
+/**
+ * @param {import('three').Object3D<import('three').Object3DEventMap>} scene
+ */
 function handleHotShaderUpdate(scene) {
 	if (_shaderUpdates.length > 0) {
-		const verifyMaterial = (material) => {
-			if (!material) return;
-
-			const { vertexShader = '', fragmentShader = '' } = material;
-
-			Object.keys({ vertexShader, fragmentShader }).forEach((key) => {
-				const shader = material[key];
-				const shaderPath = getShaderPath(shader);
-				const shaderUpdate = _shaderUpdates.find(
-					(shaderUpdate) => shaderUpdate.filepath === shaderPath,
-				);
-
-				if (shaderUpdate) {
-					console.log(
-						`[fragment-plugin-hsr] hsr update ${shaderPath.replace(
-							__CWD__,
-							'',
-						)}`,
-					);
-					material[key] = shaderUpdate.source;
-					material.needsUpdate = true;
-				}
-			});
-		};
 		scene.traverse((child) => {
-			if (child.material) {
-				const { material } = child;
+			if ('material' in child && child.material) {
+				const material =
+					/** @type {ShaderLikeMaterial|ShaderLikeMaterial[]} */ (
+						child.material
+					);
 
 				if (Array.isArray(material)) {
 					material.forEach((m) => verifyMaterial(m));
@@ -173,20 +186,26 @@ function handleHotShaderUpdate(scene) {
 	}
 }
 
-function clearShaderUpdates() {
-	_shaderUpdates = [];
-}
-
 if (import.meta.hot) {
-	import.meta.hot.on('sketch-update', (data) => {
+	import.meta.hot.on('sketch-update', () => {
 		clearShaderUpdates();
 	});
 }
 
-client.on('shader-update', (shaderUpdates) => {
-	previews.forEach((preview) => {
-		clearError(preview.renderer.getContext().__uuid);
-	});
+client.on(
+	'shader-update',
+	/**
+	 * @param {import('src/cli/plugins/hot-shader-replacement').ShaderUpdate[]} shaderUpdates
+	 */
+	(shaderUpdates) => {
+		previews.forEach((preview) => {
+			const context =
+				/** @type {import('@fragment/utils/glslErrors').FragmentWebGLRenderingContext} */ (
+					preview.renderer.getContext()
+				);
+			clearError(context.__uuid);
+		});
 
-	_shaderUpdates = shaderUpdates;
-});
+		_shaderUpdates = shaderUpdates;
+	},
+);

@@ -1,3 +1,5 @@
+import { getInputByName } from '@fragment/inputs/index.js';
+import { Trigger } from '../triggers/Trigger.js';
 import { parseFolder } from '../utils/fields.utils';
 import { rendering } from './rendering.svelte';
 import {
@@ -5,21 +7,174 @@ import {
 	deepClone,
 	deepEqual,
 	hydrate,
+	isDataURL,
 	isFunction,
 	isObject,
 	persist,
 } from './utils.svelte';
+import { map } from '@fragment/utils/math.utils.js';
 
 const noop = () => {};
 
+/**
+ * @typedef InstanceProp
+ * @property {any} value
+ * @property {Record<string, any>} params
+ * @property {(import('../triggers/Trigger.js').Trigger | import('../triggers/Trigger.js').TriggerJSON)[]} [triggers]
+ * @property {string|undefined} [group]
+ * @property {string|undefined} [type]
+ * @property {string|undefined} [folder]
+ * @property {string|null|undefined} [displayName]
+ * @property {boolean|(() => boolean)} [hidden]
+ * @property {boolean|(() => boolean)} [disabled]
+ * @property {(prop: InstanceProp, context: { canvas: HTMLCanvasElement|null, width: number, height: number, pixelRatio: number }) => boolean} [onChange]
+ */
+
+/**
+ * @typedef InitParamsSketch
+ * @property {number} id
+ * @property {HTMLCanvasElement} canvas
+ * @property {HTMLElement} container
+ * @property {number | undefined} width
+ * @property {number | undefined} height
+ * @property {number | undefined} pixelRatio
+ * @property {string} publicPath
+ * @property {Record<string, InstanceProp>} props
+ */
+
+/**
+ * @typedef {InitParamsSketch & { time: number, deltaTime: number, playhead: number, playcount: number, frame: number}} DrawParamsSketch
+ */
+
+/**
+ * @typedef {Object} SketchInstance
+ * @property {string} [rendering]
+ * @property {any} [renderer]
+ * @property {Record<string, InstanceProp>} [props]
+ * @property {string} [name]
+ * @property {number} [fps]
+ * @property {() => boolean} [needsUpdate]
+ * @property {number} [duration]
+ * @property {string} [exportDir]
+ * @property {string} [backgroundColor]
+ * @property {(params: InitParamsSketch) => Promise<void>} [load]
+ * @property {(params: InitParamsSketch) => (void | Promise<void>)} [setup]
+ * @property {(params: InitParamsSketch) => (void | Promise<void>)} [init]
+ * @property {(params: DrawParamsSketch) => void} [draw]
+ * @property {(params: DrawParamsSketch) => void} [update]
+ * @property {(params: InitParamsSketch) => void} [resize]
+ * @property {() => void} [dispose]
+ * @property {import('../utils/file.utils').FilenamePattern} [filenamePattern]
+ * @property {SketchBuildConfig} [buildConfig]
+ */
+
+/**
+ * @typedef SketchProp
+ * @property {any} value
+ * @property {any} __initialValue
+ * @property {any} __currentValue
+ * @property {Record<string, any>} params
+ * @property {(import('../triggers/Trigger.js').Trigger[]} triggers
+ * @property {boolean} triggersCollapsed
+ * @property {string|undefined} group
+ * @property {string|undefined} type
+ * @property {string|undefined} folder
+ * @property {string|null|undefined} displayName
+ * @property {boolean | (() => boolean)} hidden
+ * @property {(() => boolean)} __hidden
+ * @property {boolean | (() => boolean)} disabled
+ * @property {(() => boolean)} __disabled
+ */
+
+/**
+ * @typedef SketchPropJSON
+ * @property {any} value
+ * @property {Record<string, any>} params
+ * @property {import('../triggers/Trigger.js').TriggerJSON[]} triggers
+ * @property {boolean} triggersCollapsed
+ * @property {any} __initialValue
+ * @property {any} __currentValue
+ */
+
+/**
+ * @typedef SketchJSON
+ * @property {Record<string, SketchPropJSON>} props
+ * @property {SketchPropFolderJSON[]} propsFolders
+ */
+
+/**
+ * @typedef SketchPropFolder
+ * @property {string} id
+ * @property {string} [displayName]
+ * @property {string} [rootId]
+ * @property {(SketchPropFolder | { type: 'field', key: string })[]} children
+ * @property {SketchPropFolder|undefined} parent
+ * @property {'fieldgroup'} type
+ * @property {number} depth
+ * @property {boolean} collapsed
+ * @property {boolean} hidden
+ * @property {boolean} __initialCollapsed
+ */
+
+/**
+ * @typedef SketchPropFolderJSON
+ * @property {string} id
+ * @property {string} [displayName]
+ * @property {number} depth
+ * @property {boolean} collapsed
+ * @property {boolean} __initialCollapsed
+ * @property {number} parent index of the parent in the folders array, -1 if none
+ */
+
+/**
+ * @typedef {string} SketchPropGroup
+ */
+
+/**
+ * @typedef SketchBuildConfigGUI
+ * @property {number|string} [size]
+ * @property {boolean} [output]
+ * @property {'left'|'right'} [align]
+ * @property {boolean} [hidden]
+ * @property {boolean} [minimize]
+ * @property {'fixed'|'float'} [position]
+ */
+/**
+ * @typedef {object} SketchBuildConfig
+ * @property {string} [canvasSize]
+ * @property {boolean|SketchBuildConfigGUI} [gui]
+ * @property {string} [resizing]
+ * @property {[number, number]} [dimensions]
+ * @property {number} [width]
+ * @property {number} [height]
+ * @property {number|(() => number)} [pixelRatio]
+ * @property {number} [aspectRatio]
+ * @property {string} [preset]
+ * @property {string} [presetOrientation]
+ * @property {number} [scale]
+ * @property {string} [backgroundColor]
+ * @property {string} [styles]
+ * @property {{ headless?: boolean, resizable?: boolean, component?: () => Promise<{ default: import('svelte').Component }>, persistent?: boolean}} [layout]
+ */
+
 class Sketch {
+	/** @type {Record<string, SketchProp>} */
 	props = $state({});
 	canvas = $state(null);
 	backgroundColor = $state('inherit');
+	/** @type {SketchPropGroup[]} */
 	propsGroups = $state([]);
+	/** @type {SketchPropFolder[]} */
 	propsFolders = $state([]);
 	version = $state(0);
 
+	/**
+	 *
+	 * @param {object} params
+	 * @param {string} params.key
+	 * @param {SketchInstance} params.instance
+	 * @param {Sketch} params.previous
+	 */
 	constructor({ key, instance, previous }) {
 		this.key = key;
 		this.instance = instance;
@@ -34,13 +189,18 @@ class Sketch {
 		this.exportDir = this.instance.exportDir;
 		this.filenamePattern = this.instance.filenamePattern;
 		this.backgroundColor = this.instance.backgroundColor ?? 'inherit';
+		/** @type {SketchBuildConfig} */
 		this.buildConfig = this.instance.buildConfig ?? {};
 
 		this.recording = null;
 		this.params = {};
+		/** @type {import('./exports.svelte').CaptureListener[]} */
 		this.beforeCapture = [];
+		/** @type {import('./exports.svelte').RecordListener[]} */
 		this.beforeRecord = [];
+		/** @type {import('./exports.svelte').CaptureListener[]} */
 		this.afterCapture = [];
+		/** @type {import('./exports.svelte').RecordListener[]} */
 		this.afterRecord = [];
 
 		this.reconcile(previous);
@@ -56,10 +216,17 @@ class Sketch {
 		});
 	}
 
+	/**
+	 *
+	 * @param {Sketch} previous
+	 */
 	reconcile(previous) {
 		const instanceProps = this.instance.props ?? {};
+		/** @type {Record<string, SketchProp>} */
 		const newProps = {};
+		/** @type {SketchPropGroup[]} */
 		const newPropsGroups = [];
+		/** @type {SketchPropFolder[]} */
 		const newPropsFolders = [];
 
 		Object.keys(instanceProps).forEach((key) => {
@@ -72,6 +239,10 @@ class Sketch {
 			);
 		});
 
+		/**
+		 *
+		 * @param {Record<string, SketchPropJSON>} prevProps
+		 */
 		const restoreProps = (prevProps) => {
 			const prevPropKeys = Object.keys(prevProps);
 
@@ -104,7 +275,63 @@ class Sketch {
 							instanceProp.value = prevProp.value;
 						}
 
-						newProp.triggers = prevProp.triggers;
+						if (prevProp.triggers.length > 0) {
+							/**
+							 * Two triggers are considered the same if they share the same input,
+							 * event, keys and callback.
+							 *
+							 * @param {import('../triggers/Trigger.js').Trigger|import('../triggers/Trigger.js').TriggerJSON} a
+							 * @param {import('../triggers/Trigger.js').Trigger|import('../triggers/Trigger.js').TriggerJSON} b
+							 * @returns {boolean}
+							 */
+							const isSameTrigger = (a, b) => {
+								const isInputNameEqual =
+									a.input?.name === b.input?.name;
+								const isEventNameEqual =
+									a.eventName === b.eventName;
+								const areParamsEqual =
+									a.params?.key?.length ===
+										b.params?.key?.length &&
+									a.params?.key?.every((k) =>
+										b.params?.key?.includes(k),
+									);
+
+								return (
+									isInputNameEqual &&
+									isEventNameEqual &&
+									areParamsEqual
+								);
+							};
+
+							prevProp.triggers.forEach((prevTrigger) => {
+								if (prevTrigger.hot) return;
+
+								if (
+									!newProp.triggers.some((trigger) =>
+										isSameTrigger(trigger, prevTrigger),
+									)
+								) {
+									const input = getInputByName(
+										prevTrigger.input?.name,
+									);
+
+									const trigger = new Trigger({
+										input,
+										fn: this.createOnTriggerCallback(
+											newProp,
+											propKey,
+										),
+										eventName: prevTrigger.eventName,
+										enabled: prevTrigger.enabled,
+										hot: prevTrigger.hot,
+										context: this.key,
+										params: { ...prevTrigger.params },
+									});
+
+									newProp.triggers.push(trigger);
+								}
+							});
+						}
 
 						if (prevProp.params) {
 							// reconcile locked VectorInput from UI
@@ -112,12 +339,21 @@ class Sketch {
 								newProp.params.locked = prevProp.params.locked;
 							}
 						}
+
+						newProp.triggersCollapsed = prevProp.triggersCollapsed;
 					}
 				});
 			}
 		};
 
+		/**
+		 * @param {SketchPropFolderJSON[]} prevFolders
+		 */
 		const restorePropsFoldersState = (prevFolders) => {
+			/**
+			 *
+			 * @param {SketchPropFolderJSON} prevFolder
+			 */
 			const restoreFolder = (prevFolder) => {
 				const newFolder = newPropsFolders.find((f) => {
 					return prevFolder.id === f.id;
@@ -140,13 +376,18 @@ class Sketch {
 		};
 
 		if (previous) {
-			restoreProps(previous.props);
-			restorePropsFoldersState(previous.propsFolders);
+			const {
+				props: previousProps = {},
+				propsFolders: previousPropsFolders = [],
+			} = previous.toJSON();
+
+			restoreProps(previousProps);
+			restorePropsFoldersState(previousPropsFolders);
 		} else {
 			const {
 				props: savedProps = {},
 				propsFolders: savedPropsFolders = [],
-			} = hydrate(this.key);
+			} = /** @type {Partial<SketchJSON>} */ (hydrate(this.key));
 			restoreProps(savedProps);
 			restorePropsFoldersState(savedPropsFolders);
 		}
@@ -163,6 +404,15 @@ class Sketch {
 		this.propsFolders = newPropsFolders;
 	}
 
+	/**
+	 *
+	 * @param {Record<string, any>} target
+	 * @param {string} key
+	 * @param {InstanceProp} instanceProp
+	 * @param {SketchPropFolder[]} propsFoldersCollection
+	 * @param {SketchPropGroup[]} propsGroupsCollection
+	 * @returns {SketchProp}
+	 */
 	createProp(
 		target,
 		key,
@@ -173,7 +423,6 @@ class Sketch {
 		let {
 			value,
 			params = {},
-			triggers = [],
 			group,
 			type,
 			folder,
@@ -192,14 +441,14 @@ class Sketch {
 			value = { x: value.x, y: value.y, z: value.z, w: value.w };
 		}
 
+		const { hidden, disabled } = instanceProp;
+
+		/** @type {() => boolean} */
 		let __hidden =
-			typeof instanceProp.hidden === 'function'
-				? instanceProp.hidden
-				: () => instanceProp.hidden;
+			typeof hidden === 'function' ? hidden : () => hidden ?? false;
+		/** @type {() => boolean} */
 		let __disabled =
-			typeof instanceProp.disabled === 'function'
-				? instanceProp.disabled
-				: () => instanceProp.disabled;
+			typeof disabled === 'function' ? disabled : () => disabled ?? false;
 
 		let initialValue = deepClone(value);
 
@@ -208,9 +457,17 @@ class Sketch {
 		}
 
 		if (folder) {
-			this.createPropFolder(folder, propsFoldersCollection, key);
+			// this prevent references from breaking when using Proxies
+			const propsFoldersCollectionCopy = [...propsFoldersCollection];
+			this.createPropFolder(folder, propsFoldersCollectionCopy, key);
+			propsFoldersCollection.length = 0;
+			propsFoldersCollection.push(...propsFoldersCollectionCopy);
 		}
 
+		/** @type {Trigger[]} */
+		const triggers = [];
+
+		/** @type {SketchProp} */
 		let prop = {
 			value,
 			__initialValue: initialValue,
@@ -225,16 +482,63 @@ class Sketch {
 			group,
 			folder,
 			displayName,
+			triggersCollapsed: true,
 		};
+
+		if (instanceProp.triggers && instanceProp.triggers.length > 0) {
+			/**
+			 *
+			 * @param {import('./Sketch.svelte.js').SketchProp} prop
+			 * @param {string} key
+			 * @returns {((event?: { value: number }) => void) | undefined}
+			 */
+			instanceProp.triggers.forEach((propTrigger) => {
+				if (propTrigger instanceof Trigger) {
+					if (propTrigger.context !== this.key) {
+						propTrigger.context = this.key;
+					}
+
+					if (propTrigger.fn === undefined) {
+						propTrigger.fn = this.createOnTriggerCallback(
+							prop,
+							key,
+						);
+					}
+
+					triggers.push(propTrigger);
+				} else {
+					const input = getInputByName(propTrigger.input?.name);
+
+					if (input) {
+						const trigger = input.createTrigger(
+							this.createOnTriggerCallback(prop, key),
+							{
+								eventName: propTrigger.eventName,
+								context: this.key,
+								hot: propTrigger.hot,
+								params: propTrigger.params,
+							},
+						);
+
+						triggers.push(trigger);
+					}
+				}
+			});
+		}
 
 		target[key] = prop;
 
 		return prop;
 	}
 
+	/**
+	 *
+	 * @param {string} key
+	 * @param {any} newValue
+	 */
 	updateProp(key, newValue) {
 		const prop = this.props[key];
-		const instanceProp = this.instance.props[key];
+		const instanceProp = this.instance.props?.[key];
 
 		if (prop) {
 			prop.value = newValue;
@@ -243,7 +547,13 @@ class Sketch {
 
 		if (instanceProp) {
 			if (!deepEqual(instanceProp.value, newValue)) {
-				if (isObject(instanceProp.value) && isObject(newValue)) {
+				if (
+					Array.isArray(instanceProp.value) &&
+					Array.isArray(newValue)
+				) {
+					instanceProp.value.length = 0;
+					instanceProp.value.push(...newValue);
+				} else if (isObject(instanceProp.value) && isObject(newValue)) {
 					deepAssign(instanceProp.value, newValue);
 				} else {
 					instanceProp.value = newValue;
@@ -266,6 +576,47 @@ class Sketch {
 		this.version++;
 	}
 
+	/**
+	 *
+	 * @param {SketchProp} prop
+	 * @param {string} key
+	 * @returns {import('../triggers/Trigger.js').TriggerCallback|undefined}
+	 */
+	createOnTriggerCallback(prop, key) {
+		if (typeof prop.value === 'function') {
+			return () => {
+				prop.value();
+				this.version++;
+			};
+		} else if (typeof prop.value === 'number') {
+			const { params } = prop;
+
+			return (event) => {
+				if (!event) return;
+
+				const isValueInRange = event.value >= 0 && event.value <= 1;
+				if (
+					isValueInRange &&
+					isFinite(params.min) &&
+					isFinite(params.max)
+				) {
+					let v = map(event.value, 0, 1, params.min, params.max);
+					let step = params.step ? params.step : 1;
+					let value = Math.round(v * (1 / step)) / (1 / step);
+
+					this.updateProp(key, value);
+				}
+			};
+		}
+	}
+
+	/**
+	 *
+	 * @param {string} folder
+	 * @param {SketchPropFolder[]} collection
+	 * @param {string} key
+	 * @returns {SketchPropFolder | undefined}
+	 */
 	createPropFolder(folder, collection, key) {
 		if (!folder) return undefined;
 
@@ -283,9 +634,9 @@ class Sketch {
 					rootId,
 					isCurrent,
 					name,
-					attributes = {},
+					attributes,
 				} = match;
-				let { collapsed = false } = attributes;
+				let { collapsed = false } = attributes ?? {};
 				let displayName = name;
 
 				let parent =
@@ -309,14 +660,21 @@ class Sketch {
 						hidden: false,
 					};
 
-					if (parent) {
-						parent.children.push(fieldgroup);
+					if (fieldgroup) {
+						if (parent) {
+							parent.children.push(fieldgroup);
+						}
+						collection.push(fieldgroup);
 					}
-
-					collection.push(fieldgroup);
 				}
 
-				if (isCurrent) {
+				if (
+					fieldgroup &&
+					isCurrent &&
+					!fieldgroup.children.some(
+						(c) => c.type === 'field' && c.key === key,
+					)
+				) {
 					fieldgroup.children.push({
 						type: 'field',
 						key,
@@ -330,6 +688,11 @@ class Sketch {
 		return propFolder;
 	}
 
+	/**
+	 *
+	 * @param {SketchPropFolder} folder
+	 * @param {boolean} collapsed
+	 */
 	updateFolder(folder, collapsed) {
 		this.propsFolders.forEach((f, index) => {
 			if (f.id === folder.id) {
@@ -343,18 +706,22 @@ class Sketch {
 	}
 
 	dispose() {
-		// if (this.renderer && typeof renderer.onDestroyPreview === 'function') {
-		// 	this.renderer.onDestroyPreview({
-		// 		id: this.mountID,
-		// 		container,
-		// 		canvas,
-		// 	});
-		// }
+		Object.keys(this.props).forEach((propKey) => {
+			const prop = this.props[propKey];
+
+			if (prop.triggers.length > 0) {
+				prop.triggers.forEach((trigger) => {
+					trigger.dispose();
+				});
+			}
+		});
 	}
 
 	sync() {
-		Object.keys(this.instance.props ?? {}).forEach((key) => {
-			const instanceProp = this.instance.props[key];
+		const instanceProps = this.instance.props ?? {};
+
+		Object.keys(instanceProps).forEach((key) => {
+			const instanceProp = instanceProps[key];
 			const prop = this.props[key];
 
 			if (!prop) {
@@ -365,16 +732,13 @@ class Sketch {
 					this.propsFolders,
 					this.propsGroups,
 				);
-			} else {
+			} else if (instanceProp) {
 				// sync value
 				if (
 					!isFunction(instanceProp.value) &&
 					!deepEqual(instanceProp.value, prop.__currentValue)
 				) {
 					this.updateProp(key, instanceProp.value);
-					prop.__initialValue = deepClone(
-						$state.snapshot(prop.value),
-					);
 				}
 
 				// sync displayName
@@ -401,24 +765,29 @@ class Sketch {
 						const { children } = fieldgroup;
 
 						const childIndex = children.findIndex(
-							(c) => c.key === key,
+							(c) => c.type === 'field' && c.key === key,
 						);
 						fieldgroup.children.splice(childIndex, 1);
 
+						/**
+						 *
+						 * @param {SketchPropFolder} fieldgroup
+						 */
 						const removeFolderIfNeeded = (fieldgroup) => {
 							if (fieldgroup.children.length === 0) {
 								const currentFolderIndex =
 									this.propsFolders.findIndex(
-										(c) => c === fieldgroup,
+										(c) => c.id === fieldgroup.id,
 									);
 								this.propsFolders.splice(currentFolderIndex, 1);
 
-								const { parent } = fieldgroup;
-
-								if (parent) {
+								if (fieldgroup && fieldgroup.parent) {
+									const { parent } = fieldgroup;
 									const childIndex =
 										parent.children.findIndex(
-											(c) => c.id === fieldgroup.id,
+											(c) =>
+												c.type === 'fieldgroup' &&
+												c.id === fieldgroup.id,
 										);
 									parent.children.splice(childIndex, 1);
 									removeFolderIfNeeded(fieldgroup.parent);
@@ -430,11 +799,14 @@ class Sketch {
 					}
 
 					if (instanceProp.folder) {
+						// this prevent references from breaking when using Proxies
+						const propsFoldersCopy = [...this.propsFolders];
 						this.createPropFolder(
 							instanceProp.folder,
-							this.propsFolders,
+							propsFoldersCopy,
 							key,
 						);
+						this.propsFolders = propsFoldersCopy;
 						prop.folder = instanceProp.folder;
 					} else {
 						prop.folder = undefined;
@@ -481,7 +853,7 @@ class Sketch {
 		fieldgroups.forEach((fieldgroup) => {
 			const hasAllFieldsHidden = fieldgroup.children
 				.filter((child) => child.type === 'field')
-				.every((child) => this.props[child.key].__hidden());
+				.every((child) => this.props[child.key]?.__hidden());
 			const hasAllFieldgroupsHidden = fieldgroup.children
 				.filter((child) => child.type === 'fieldgroup')
 				.every((child) => child.hidden);
@@ -498,25 +870,59 @@ class Sketch {
 		});
 	}
 
+	/**
+	 * @param {import('./exports.svelte').CaptureListener} fn
+	 */
 	onBeforeCapture(fn) {
 		this.beforeCapture.push(fn);
 	}
 
+	/**
+	 *
+	 * @param {import('./exports.svelte').RecordListener} fn
+	 */
 	onBeforeRecord(fn) {
 		this.beforeRecord.push(fn);
 	}
 
+	/**
+	 * @param {import('./exports.svelte').CaptureListener} fn
+	 */
 	onAfterCapture(fn) {
 		this.afterCapture.push(fn);
 	}
 
+	/**
+	 * @param {import('./exports.svelte').RecordListener} fn
+	 */
 	onAfterRecord(fn) {
 		this.afterRecord.push(fn);
 	}
 
+	/**
+	 * @returns {SketchJSON}
+	 */
 	toJSON() {
+		/** @type {Record<string, SketchPropJSON>} */
+		const props = {};
+
+		for (const key in this.props) {
+			const prop = this.props[key];
+
+			props[key] = {
+				value: isDataURL(prop.value) ? prop.__initialValue : prop.value,
+				params: prop.params,
+				triggers: prop.triggers.map((trigger) =>
+					trigger instanceof Trigger ? trigger.toJSON() : trigger,
+				),
+				triggersCollapsed: prop.triggersCollapsed,
+				__initialValue: prop.__initialValue,
+				__currentValue: prop.__currentValue,
+			};
+		}
+
 		return {
-			props: this.props,
+			props,
 			propsFolders: this.propsFolders.map(
 				({
 					id,

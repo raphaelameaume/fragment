@@ -9,6 +9,15 @@
 	import { sketchesManager } from '../state/sketches.svelte';
 	import { parseFolder } from '../utils/fields.utils';
 
+	/**
+	 * @typedef {Object} Props
+	 * @property {number} [id]
+	 * @property {boolean} [headless]
+	 * @property {boolean} [output]
+	 * @property {{ sketchPropGroup?: string }} [params]
+	 */
+
+	/** @type {Props} */
 	let {
 		id = layout.getID(),
 		headless = false,
@@ -22,7 +31,9 @@
 
 	let sketchPropsGroups = $derived(sketch?.propsGroups ?? []);
 	let framerate = $derived(
-		isFinite(sketch.fps) ? sketch.fps : rendering.refreshRate,
+		sketch.fps !== undefined && isFinite(sketch.fps)
+			? sketch.fps
+			: (rendering.refreshRate ?? 'Estimating refresh rate...'),
 	);
 
 	let sketchGroupOptions = $derived(
@@ -37,15 +48,18 @@
 			})),
 		].filter((group) => group !== undefined),
 	);
+
 	let sketchPropGroup = $derived(
-		sketchGroupOptions
-			.map((opt) => opt.value)
-			.includes(params.sketchPropGroup)
+		params.sketchPropGroup &&
+			sketchGroupOptions
+				.map((opt) => opt.value)
+				.includes(params.sketchPropGroup)
 			? params.sketchPropGroup
 			: sketchGroupOptions[0].value,
 	);
 
 	let sketchPropsTree = $derived.by(() => {
+		/** @type {(import("@fragment/state/Sketch.svelte.js").SketchPropFolder | { type: 'field', key: string })[]} */
 		const tree = [];
 
 		Object.keys(sketchProps).forEach((key) => {
@@ -56,9 +70,9 @@
 					const parsed = parseFolder(folder);
 					const current = parsed.find((m) => m.isCurrent);
 
-					const fieldgroup = sketch?.propsFolders.find(
-						(f) => f.id === current.id,
-					);
+					const fieldgroup =
+						current &&
+						sketch?.propsFolders.find((f) => f.id === current.id);
 
 					if (fieldgroup) {
 						const { depth, rootId } = fieldgroup;
@@ -70,7 +84,11 @@
 							tree.push(fieldgroup);
 						} else if (
 							root &&
-							!tree.some((fieldgroup) => fieldgroup.id === rootId)
+							!tree.some(
+								(fieldgroup) =>
+									fieldgroup.type === 'fieldgroup' &&
+									fieldgroup.id === rootId,
+							)
 						) {
 							tree.push(root);
 						}
@@ -117,7 +135,7 @@
 				value={framerate}
 				disabled
 				params={{
-					suffix: isFinite(sketch.fps) ? undefined : ' (native)',
+					suffix: framerate === undefined ? undefined : ' (native)',
 				}}
 			/>
 			{#if sketch.duration && sketch.duration > 0 && output}
@@ -131,38 +149,56 @@
 		{/if}
 		{#if typeof sketchProps === 'object'}
 			{#snippet sketchField(index, key, prop)}
-				{@const {
-					hidden,
-					displayName,
-					value,
-					type,
-					disabled,
-					__initialValue: initialValue,
-				} = prop}
-				{#if !hidden}
-					<Field
-						context={sketch.key}
-						{key}
-						{displayName}
-						{value}
-						{initialValue}
-						{type}
-						{index}
-						{disabled}
-						bind:params={sketchProps[key].params}
-						bind:triggers={prop.triggers}
-						trackChanges
-						onclick={(event) => {
-							sketch.version++;
-							// value(event, sketch.params);
-						}}
-						onchange={(v) => {
-							if (v?.currentTarget && v?.type === 'change') {
-								v = v.currentTarget.value;
-							}
-							sketch.updateProp(key, v);
-						}}
-					/>
+				{#if prop}
+					{@const {
+						hidden,
+						displayName,
+						value,
+						type,
+						disabled,
+						__initialValue: initialValue,
+					} = prop}
+					{#if !hidden}
+						<Field
+							context={sketch.key}
+							{key}
+							{displayName}
+							{value}
+							{initialValue}
+							{type}
+							{index}
+							{disabled}
+							bind:params={sketchProps[key].params}
+							bind:triggers={prop.triggers}
+							trackChanges
+							onclick={() => {
+								sketch.version++;
+							}}
+							onchange={(v) => {
+								if (v?.currentTarget && v?.type === 'change') {
+									v = v.currentTarget.value;
+								}
+								sketch.updateProp(key, v);
+							}}
+							triggersCollapsed={sketchProps[key]
+								.triggersCollapsed}
+							onToggleTriggers={(triggersCollapsed) => {
+								sketchProps[key].triggersCollapsed =
+									triggersCollapsed;
+							}}
+							onChangeTriggers={(triggers) => {
+								triggers.forEach((trigger) => {
+									if (!trigger.fn) {
+										trigger.fn =
+											sketch.createOnTriggerCallback(
+												prop,
+												key,
+											);
+									}
+								});
+							}}
+						/>
+					{/if}
 				{/if}
 			{/snippet}
 			{#snippet sketchPropItem(index, item)}
