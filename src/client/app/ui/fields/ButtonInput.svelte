@@ -4,10 +4,10 @@
 		disabled = false,
 		showLabel = true,
 		title = '',
-		onclick,
-		onmouseenter,
-		onmouseleave,
-		children,
+		onclick = undefined,
+		onmouseenter = undefined,
+		onmouseleave = undefined,
+		children = undefined,
 	} = $props();
 </script>
 
@@ -32,6 +32,8 @@
 	}
 
 	.button {
+		position: relative;
+
 		display: flex;
 		width: 100%;
 		min-width: var(--fragment-input-height);

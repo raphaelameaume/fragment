@@ -1,5 +1,5 @@
 import p5 from 'p5';
-import { client } from '@fragment/client';
+import { client } from '../client';
 import { getShaderPath } from '../utils/glsl.utils';
 import { clearError } from '../state/errors.svelte';
 
@@ -7,6 +7,10 @@ import { clearError } from '../state/errors.svelte';
  * @typedef {object} MountParamsP5GLRenderer
  * @property {HTMLCanvasElement} canvas
  * @property {p5} p
+ */
+
+/**
+ * @typedef {import('../state/rendering.svelte').PreviewParamsRenderer & MountParamsP5GLRenderer} PreviewParamsP5GLRenderer
  */
 
 /**
@@ -38,9 +42,15 @@ export let onMountPreview = ({
 	pixelRatio,
 }) => {
 	const p = new p5((sketch) => {
-		sketch.pixelDensity(pixelRatio);
 		sketch.setup = () => {
-			sketch.createCanvas(width, height, 'webgl', canvas);
+			const dpr = window.devicePixelRatio;
+			sketch.pixelDensity(pixelRatio);
+			sketch.createCanvas(
+				(width / dpr) * pixelRatio,
+				(height / dpr) * pixelRatio,
+				'webgl',
+				canvas,
+			);
 		};
 	}, container);
 
@@ -57,10 +67,7 @@ export let onMountPreview = ({
 };
 
 /**
- * @param {MountParamsP5GLRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLDivElement} params.container
+ * @param {{ id: number }} params
  */
 export let onBeforeUpdatePreview = ({ id }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -73,10 +80,7 @@ export let onBeforeUpdatePreview = ({ id }) => {
 };
 
 /**
- * @param {MountParamsP5GLRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLDivElement} params.container
+ * @param {{ id: number }} params
  */
 export let onAfterUpdatePreview = ({ id }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -94,12 +98,7 @@ export let onAfterUpdatePreview = ({ id }) => {
 };
 
 /**
- * @param {MountParamsP5GLRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {number} params.width
- * @param {number} params.height
- * @param {number} params.pixelRatio
+ * @param {PreviewParamsP5GLRenderer} params
  */
 export let onResizePreview = ({ id, width, height, pixelRatio }) => {
 	const preview = previews.find((p) => p.id === id);
@@ -111,10 +110,7 @@ export let onResizePreview = ({ id, width, height, pixelRatio }) => {
 };
 
 /**
- * @param {MountParamsP5GLRenderer} params
- * @param {number} params.id
- * @param {HTMLCanvasElement} params.canvas
- * @param {HTMLElement} params.container
+ * @param {{ id: number }} params
  */
 export let onDestroyPreview = ({ id }) => {
 	const previewIndex = previews.findIndex((preview) => preview.id === id);
@@ -128,18 +124,30 @@ export let onDestroyPreview = ({ id }) => {
 };
 
 /* HOT SHADER RELOADING */
-const { shader } = p5.prototype;
-const { useProgram } = p5.Shader.prototype;
+/** @type {import('src/cli/plugins/hot-shader-replacement').ShaderUpdate[]} */
+let _shaderUpdates = [];
 
+function clearShaderUpdates() {
+	_shaderUpdates = [];
+}
+
+const { shader } = p5.prototype;
+
+// @ts-ignore
+const { useProgram } = p5.Shader.prototype;
+// @ts-ignore
 p5.Shader.prototype.useProgram = function () {
 	// avoid p5 throwing error covering shader syntax error overlay
+	// @ts-ignore
 	if (this._glProgram !== 0) {
 		useProgram.call(this);
 	}
 };
 
+// @ts-ignore
 p5.prototype.shader = function (s) {
 	let needsUpdate = false;
+
 	['_vertSrc', '_fragSrc'].forEach((key) => {
 		const shader = s[key];
 		const shaderPath = getShaderPath(shader);
@@ -147,13 +155,15 @@ p5.prototype.shader = function (s) {
 			(shaderUpdate) => shaderUpdate.filepath === shaderPath,
 		);
 
-		if (shaderUpdate) {
-			console.log(
-				`[fragment-plugin-hsr] hsr update ${shaderPath.replace(
-					__CWD__,
-					'',
-				)}`,
-			);
+		if (shaderUpdate && shaderPath) {
+			if (__CWD__) {
+				console.log(
+					`[fragment-plugin-hsr] hsr update ${shaderPath.replace(
+						__CWD__,
+						'',
+					)}`,
+				);
+			}
 			needsUpdate = true;
 
 			s[key] = shaderUpdate.source;
@@ -161,44 +171,57 @@ p5.prototype.shader = function (s) {
 	});
 
 	if (needsUpdate) {
-		s.bindShader();
-		s.unbindShader();
+		const renderer = this._renderer;
+		const gl = renderer.GL;
 
-		// set it to undefined so it goes into useProgram when binded
-		// see useProgram
-		this._renderer._curShader = undefined;
+		if (s._glProgram) {
+			gl.deleteProgram(s._glProgram);
+		}
 
-		// set _glProgram so it compiles the shader again
+		// 1.x flags
 		s._glProgram = 0;
-		// set to false so it caches attributes and uniforms
 		s._loadedAttributes = false;
 		s._loadedUniforms = false;
-		// empty samplers array because of samplers.push()
-		s.samplers = [];
 
-		// call s.init() and gl.useProgram
-		s.bindShader();
+		// 2.x flags
+		s._initialized = false;
+		s._compiled = false;
+
+		s.uniforms = {};
+		s.attributes = {};
+		s.samplers = [];
+		s._bound = false;
+
+		s.init();
+
+		if (s._initialized || s._glProgram) {
+			if (typeof renderer._useShader === 'function') {
+				renderer._useShader(s); // 2.x
+			} else {
+				gl.useProgram(s._glProgram); // 1.x
+			}
+		}
 	}
 
 	return shader.call(this, s);
 };
 
-let _shaderUpdates = [];
-
-function clearShaderUpdates() {
-	_shaderUpdates = [];
-}
-
 if (import.meta.hot) {
-	import.meta.hot.on('sketch-update', (data) => {
+	import.meta.hot.on('sketch-update', () => {
 		clearShaderUpdates();
 	});
 }
 
-client.on('shader-update', (shaderUpdates) => {
-	previews.forEach(({ p }) => {
-		clearError(p._renderer.GL.__uuid);
-	});
+client.on(
+	'shader-update',
+	/** @param {import('src/cli/plugins/hot-shader-replacement').ShaderUpdate[]} shaderUpdates */ (
+		shaderUpdates,
+	) => {
+		previews.forEach(({ p }) => {
+			//@ts-ignore
+			clearError(p._renderer.GL.__uuid);
+		});
 
-	_shaderUpdates = shaderUpdates;
-});
+		_shaderUpdates = shaderUpdates;
+	},
+);

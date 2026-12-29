@@ -48,7 +48,7 @@ Pre-populate template choice in create prompts.
 ### create.typescript
 
 - Type: `boolean`
-- Default: `false`
+- Default: `undefined` (`true` when the sketch name ends with `.ts`)
 
 Pre-populate TypeScript support choice in create prompts.
 

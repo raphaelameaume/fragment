@@ -1,7 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import url from 'node:url';
-import { defineConfig, mergeConfig } from 'vite';
+import { createRequire } from 'node:module';
+import { mergeConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 import checkDependencies from './plugins/check-dependencies.js';
@@ -16,7 +17,7 @@ export const DEFAULT_CONFIG = {
 	exportDir: undefined,
 	create: {
 		template: 'default',
-		typescript: false,
+		typescript: undefined,
 	},
 	build: {
 		outDir: undefined,
@@ -75,7 +76,7 @@ export async function loadConfig({ cwd, filepath }) {
 
 		return mergeConfig(DEFAULT_CONFIG, config, false);
 	} catch (error) {
-		log.error(error);
+		log.error(error instanceof Error ? error.message : String(error));
 		return {};
 	}
 }
@@ -103,52 +104,65 @@ export async function createConfig(
 
 	log.info(`Creating Vite configuration...`);
 
-	return mergeConfig(
-		defineConfig({
-			configFile: false,
-			root,
-			logLevel: dev ? 'info' : 'silent',
-			publicDir,
-			resolve: {
-				alias: {
-					'@fragment/types': path.join(__dirname, 'src/types'),
-					'@fragment': path.join(__dirname, 'src/client/app'),
-					three: path.join(cwd, 'node_modules/three'),
-					p5: path.join(cwd, 'node_modules/p5'),
-					ogl: path.join(cwd, 'node_modules/ogl'),
+	const requireFromCwd = createRequire(path.join(cwd, 'package.json'));
+
+	/** @param {string} id */
+	const resolveEntry = (id) => {
+		try {
+			return requireFromCwd.resolve(id);
+		} catch {
+			return undefined;
+		}
+	};
+
+	const p5Path = resolveEntry('p5');
+
+	/** @type {import('vite').InlineConfig} */
+	const defaults = {
+		configFile: false,
+		root,
+		logLevel: dev ? 'info' : 'silent',
+		publicDir,
+		resolve: {
+			alias: {
+				'@fragment/types': path.join(__dirname, 'src/types'),
+				'@fragment': path.join(__dirname, 'src/client/app'),
+				three: path.join(cwd, 'node_modules/three'),
+				ogl: path.join(cwd, 'node_modules/ogl'),
+				p5: p5Path ?? path.join(cwd, 'node_modules/p5'),
+			},
+		},
+		plugins: [
+			svelte({
+				configFile: false,
+				onwarn: (warning, handler) => {
+					if (dev) {
+						handler(warning);
+					} else {
+						return;
+					}
 				},
-			},
-			plugins: [
-				svelte({
-					configFile: false,
-					onwarn: (warning, handler) => {
-						if (dev) {
-							handler(warning);
-						} else {
-							return;
-						}
-					},
-				}),
-				checkDependencies({
-					cwd,
-					app,
-					entriesPaths,
-					build,
-				}),
-				sketches({ cwd, entries }),
-			],
-			define: {
-				__CWD__: `${JSON.stringify(cwd)}`,
-				__FRAGMENT_PORT__: undefined,
-				__START_TIME__: Date.now(),
-				__SEED__: Date.now(),
-				__BUILD__: build,
-				__DEV__: !build,
-			},
-			optimizeDeps: {
-				include: ['convert-length', 'changedpi'],
-			},
-		}),
-		config,
-	);
+			}),
+			checkDependencies({
+				cwd,
+				app,
+				entriesPaths,
+				build,
+			}),
+			sketches({ cwd, entries }),
+		],
+		define: {
+			__CWD__: `${JSON.stringify(cwd)}`,
+			__FRAGMENT_PORT__: undefined,
+			__START_TIME__: Date.now(),
+			__SEED__: Date.now(),
+			__BUILD__: build,
+			__DEV__: !build,
+		},
+		optimizeDeps: {
+			include: ['convert-length', 'changedpi', 'gifenc', 'mediabunny'],
+		},
+	};
+
+	return mergeConfig(defaults, config);
 }

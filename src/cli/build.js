@@ -49,14 +49,16 @@ export async function build(
 		prompts = prompts ?? fragmentConfig.build?.prompts;
 
 		if (prompts) {
-			outDir = await p.text({
+			const outDirAnswer = await p.text({
 				message: 'Output directory:',
 				placeholder: '.',
 				hint: '(hit Enter to use current directory)',
 				initialValue: outDir,
 			});
 
-			handleCancelledPrompt(outDir, prefix);
+			handleCancelledPrompt(outDirAnswer, prefix);
+
+			outDir = outDirAnswer;
 		}
 
 		if (!outDir) {
@@ -74,19 +76,21 @@ export async function build(
 			log.warn(`${outDirPath} is not an empty folder.\n`);
 
 			if (prompts) {
-				emptyOutDir = await p.confirm({
+				const emptyOutDirAnswer = await p.confirm({
 					message: 'Empty folder before building?',
 					active: 'Yes',
 					inactive: 'No',
 					initialValue: emptyOutDir,
 				});
 
-				handleCancelledPrompt(emptyOutDir, prefix);
+				handleCancelledPrompt(emptyOutDirAnswer, prefix);
+
+				emptyOutDir = emptyOutDirAnswer ?? true;
 			}
 		}
 
 		if (prompts) {
-			base = await p.text({
+			const baseAnswer = await p.text({
 				message: 'Base public path:',
 				placeholder: `/`,
 				hint: '(Hit Enter to validate)',
@@ -94,7 +98,9 @@ export async function build(
 				defaultValue: '/',
 			});
 
-			handleCancelledPrompt(base, prefix);
+			handleCancelledPrompt(baseAnswer, prefix);
+
+			base = baseAnswer;
 		}
 
 		if (entries.length > 0) {

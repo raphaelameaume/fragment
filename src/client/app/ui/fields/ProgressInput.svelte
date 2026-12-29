@@ -1,47 +1,44 @@
 <script>
+	import { draggable } from '../../attachments/draggable.js';
 	import Keyboard from '../../inputs/Keyboard.js';
 	import { map, clamp, roundToStep } from '../../utils/math.utils.js';
 
+	/**
+	 * @typedef {Object} Props
+	 * @property {number} value
+	 * @property {number} min
+	 * @property {number} max
+	 * @property {number} step
+	 * @property {boolean} disabled
+	 * @property {(value: number) => void|undefined} onchange
+	 */
+
+	/** @type {Props} */
 	let { value, min, max, step, disabled = false, onchange } = $props();
 
-	let node;
-	let rect;
-
-	let isDragging = $state(false);
+	let dragging = $state(false);
 	let steppedValue = $derived(roundToStep(value, step));
 
-	// handlers
-	function handleMouseDown(event) {
+	/**
+	 * @param {MouseEvent | TouchEvent} _
+	 * @param {import('../../attachments/draggable.js').DragParams} params
+	 */
+	function onDrag(_, params) {
 		if (disabled) return;
 
-		document.body.classList.add('fragment-dragging');
-		document.addEventListener('mousemove', handleMouseMove);
-		document.addEventListener('mouseup', handleMouseUp);
+		dragging = params.isDragging;
 
-		rect = node.getBoundingClientRect();
-
-		isDragging = true;
-
-		onDrag(event);
-	}
-
-	function handleMouseMove(event) {
-		onDrag(event);
-	}
-
-	function onDrag(event) {
-		let dragValue = clamp(
-			map(event.clientX, rect.left, rect.right, min, max),
-			min,
-			max,
-		);
+		let dragValue = clamp(map(params.px, 0, 1, min, max), min, max);
 		dragValue = roundToStep(dragValue, step);
 
 		if (dragValue !== value) {
-			onchange(dragValue);
+			onchange?.(dragValue);
 		}
 	}
 
+	/**
+	 * @param {KeyboardEvent} event
+	 */
 	function handleKeyDown(event) {
 		const direction = ['ArrowUp', 'ArrowRight'].includes(event.key)
 			? 1
@@ -59,17 +56,9 @@
 			);
 
 			if (newValue !== value) {
-				onchange(newValue);
+				onchange?.(newValue);
 			}
 		}
-	}
-
-	function handleMouseUp() {
-		document.body.classList.remove('fragment-dragging');
-		document.removeEventListener('mousemove', handleMouseMove);
-		document.removeEventListener('mouseup', handleMouseUp);
-
-		isDragging = false;
 	}
 
 	let progress = $derived(
@@ -80,16 +69,15 @@
 
 <div
 	class="progress"
-	bind:this={node}
-	onmousedown={handleMouseDown}
-	onkeydown={handleKeyDown}
 	class:disabled
-	class:dragging={isDragging}
+	class:dragging
 	role="slider"
 	aria-valuemin={min}
 	aria-valuemax={max}
 	aria-valuenow={value}
 	tabindex={disabled ? -1 : 0}
+	onkeydown={handleKeyDown}
+	{@attach draggable({ onDrag })}
 >
 	<div
 		class="fill"

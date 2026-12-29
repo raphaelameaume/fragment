@@ -1,4 +1,20 @@
 <script>
+	/**
+	 * @typedef {Object} Props
+	 * @property {string} [label]
+	 * @property {string} [value]
+	 * @property {boolean} [disabled]
+	 * @property {import('svelte/elements').FormEventHandler<HTMLInputElement>} [oninput]
+	 * @property {import('svelte/elements').ChangeEventHandler<HTMLInputElement>} [onchange]
+	 * @property {import('svelte/elements').KeyboardEventHandler<HTMLInputElement>} [onkeydown]
+	 * @property {import('svelte/elements').FocusEventHandler<HTMLInputElement>} [onfocus]
+	 * @property {import('svelte/elements').FocusEventHandler<HTMLInputElement>} [onblur]
+	 * @property {HTMLInputElement | null} [node]
+	 */
+
+	/**
+	 * @type {Props}
+	 */
 	let {
 		label,
 		value = $bindable(),
@@ -8,15 +24,28 @@
 		onkeydown,
 		onfocus,
 		onblur,
+		node = $bindable(),
 	} = $props();
 
-	/** @type {HTMLInputElement} */
-	let node;
-
+	/**
+	 * @param {KeyboardEvent} event
+	 */
 	function onKeyPress(event) {
-		if (event.key === 'Enter') {
-			node.blur();
+		if (
+			event.currentTarget instanceof HTMLInputElement &&
+			event.key === 'Enter'
+		) {
+			event.currentTarget.blur();
 		}
+	}
+
+	/**
+	 * @param {KeyboardEvent & { currentTarget: EventTarget & HTMLInputElement; }} event
+	 */
+	function onKeyDown(event) {
+		event.stopPropagation();
+
+		onkeydown?.(event);
 	}
 </script>
 
@@ -30,11 +59,11 @@
 		bind:value
 		{oninput}
 		{onchange}
-		{onkeydown}
+		onkeydown={onKeyDown}
 		{onfocus}
 		{onblur}
 		onkeypress={onKeyPress}
-		disabled={disabled ? 'disabled' : null}
+		{disabled}
 		autocomplete="off"
 		spellcheck="false"
 	/>
