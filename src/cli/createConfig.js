@@ -10,6 +10,30 @@ import { __dirname, file } from './utils.js';
 import { log } from './log.js';
 import sketches from './plugins/sketches.js';
 
+/** @type import('../types/config.js').Config */
+export const DEFAULT_CONFIG = {
+	port: 3000,
+	// left undefined to not override `vite.server.open`
+	open: undefined,
+	exportDir: undefined,
+	create: {
+		template: '2d',
+		typescript: undefined,
+	},
+	build: {
+		outDir: undefined,
+		emptyOutDir: true,
+		base: undefined,
+		prompts: true,
+	},
+	// left undefined to fall back to `port` and `open`
+	preview: {
+		port: undefined,
+		open: undefined,
+	},
+	vite: {},
+};
+
 /**
  *
  * @param {{ cwd: string, filepath: string | undefined }} params
@@ -39,12 +63,12 @@ export async function loadConfig({ cwd, filepath }) {
 		}
 
 		if (!resolvedPath) {
-			return {};
+			return DEFAULT_CONFIG;
 		}
 
 		let configFile = path.relative(cwd, resolvedPath);
 
-		log.info(`Extending configuration from ${configFile}`);
+		log.info(`Loading configuration from ${configFile}`);
 
 		const config = (
 			await import(
@@ -52,10 +76,10 @@ export async function loadConfig({ cwd, filepath }) {
 			)
 		).default;
 
-		return config;
+		return mergeConfig(DEFAULT_CONFIG, config, false);
 	} catch (error) {
 		log.error(error instanceof Error ? error.message : String(error));
-		return {};
+		return DEFAULT_CONFIG;
 	}
 }
 
@@ -65,14 +89,14 @@ export async function loadConfig({ cwd, filepath }) {
  * @param {object} [options]
  * @param {boolean} [options.dev=false]
  * @param {boolean} [options.build=false]
- * @param {string} [configFilepath]
+ * @param {import('vite').UserConfig} [config]
  * @param {string} [cwd=process.cwd()]
  * @returns {Promise<import('vite').UserConfig>}
  */
 export async function createConfig(
 	entries,
 	{ dev = false, build = false } = {},
-	configFilepath,
+	config = {},
 	cwd = process.cwd(),
 ) {
 	const entriesPaths = entries.map((entry) => path.join(cwd, entry));
@@ -81,11 +105,6 @@ export async function createConfig(
 	const app = path.join(root, 'app');
 
 	log.info(`Creating Vite configuration...`);
-
-	const config = await loadConfig({
-		cwd,
-		filepath: configFilepath,
-	});
 
 	const requireFromCwd = createRequire(path.join(cwd, 'package.json'));
 
@@ -147,5 +166,5 @@ export async function createConfig(
 		},
 	};
 
-	return mergeConfig(defaults, config.vite ?? {});
+	return mergeConfig(defaults, config);
 }
